@@ -1,0 +1,59 @@
+# RackStack
+
+**The PowerShell toolkit that turns bare metal into production-ready Windows Servers.**
+
+RackStack is a menu-driven PowerShell tool that automates everything between "Windows is installed" and "server is in production." Network configuration, Hyper-V deployment, storage backends (iSCSI, FC, S2D, SMB3, NVMe-oF), domain join, server role templates, AD DS promotion, licensing, VM creation, and dozens more tasks -- all through an interactive console UI with undo support, audit logging, and batch automation.
+
+Built for MSPs, sysadmins, and infrastructure teams who build servers repeatedly and want it done right every time.
+
+---
+
+## Getting Started
+
+1. Download `RackStack.exe` from the [latest release](https://github.com/TheAbider/RackStack/releases/latest)
+2. Drop it on your server and run as Administrator
+3. On first launch, the setup wizard walks you through configuring your environment
+
+For pre-configuration, download `defaults.example.json`, rename to `defaults.json`, fill in your values, and place alongside the exe.
+
+---
+
+## Wiki Contents
+
+### Configuration
+- **[Configuration Guide](Configuration)** -- `defaults.json` reference, all configurable options
+- **[Batch Mode](Batch-Mode)** -- Automated server configuration from a JSON config file
+
+### Guides
+- **[File Server Setup](File-Server-Setup)** -- Set up your own ISO/VHD/agent file server for RackStack downloads
+- **[VHD Preparation](VHD-Preparation)** -- Windows Sysprep and Linux cloud-init template guides
+- **[Storage Manager](Storage-Manager)** -- Host storage initialization, Defender exclusions, VHD management
+- **[Storage Backends](Storage-Backends)** -- iSCSI, Fibre Channel, S2D, SMB3, NVMe-oF, and Local storage
+- **[Cluster Management](Cluster-Management)** -- Cluster creation, dashboard, drain/resume, checkpoints, CSVs
+- **[Hyper-V Replica](Hyper-V-Replica)** -- VM replication, failover, and disaster recovery
+- **[Configuration Export](Configuration-Export)** -- Export configs, save/load profiles, drift detection
+- **[Server Role Templates](Server-Role-Templates)** -- 10 built-in role templates plus custom templates
+- **[AD DS Promotion](AD-DS-Promotion)** -- Domain Controller promotion wizards (New Forest, Additional DC, RODC)
+
+### Runbooks
+- **[VM Deployment](Runbook-VM-Deployment)** -- Multi-VM queue-based deployment workflow
+- **[Host Migration](Runbook-Host-Migration)** -- Cluster node drain, replace, and resume
+- **[HA iSCSI with MPIO](Runbook-HA-iSCSI)** -- Dual-path SAN setup with multipath I/O
+
+### Troubleshooting
+- **[Troubleshooting Guide](Troubleshooting)** -- VM deployment, iSCSI/SAN, MPIO, storage backends, cluster, role templates, AD DS, Hyper-V Replica, network diagnostics
+
+---
+
+## Requirements
+
+- **PowerShell 5.1+** (ships with Server 2016+; for older servers use `Install-Prerequisites.ps1` for WMF 5.1)
+- **Windows Server 2008 R2 SP1 through 2025** (also runs on Windows 10/11 for dev/testing)
+- **Administrator privileges** (auto-elevates if needed)
+
+## Links
+
+- [GitHub Repository](https://github.com/TheAbider/RackStack)
+- [Releases](https://github.com/TheAbider/RackStack/releases)
+- [Changelog](https://github.com/TheAbider/RackStack/blob/master/Changelog.md)
+- [Contributing](https://github.com/TheAbider/RackStack/blob/master/CONTRIBUTING.md)
