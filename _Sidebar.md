@@ -21,6 +21,9 @@
 - [Cluster Management](Cluster-Management)
 - [Hyper-V Replica](Hyper-V-Replica)
 - [Configuration Export](Configuration-Export)
+- [Drift Detection & Baselines](Drift-Detection)
+- [Health Monitoring & Trends](Health-Monitoring)
+- [Agent Management](Agent-Management)
 - [Server Role Templates](Server-Role-Templates)
 - [AD DS Promotion](AD-DS-Promotion)
 

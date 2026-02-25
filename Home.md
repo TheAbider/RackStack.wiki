@@ -2,7 +2,7 @@
 
 **The PowerShell toolkit that turns bare metal into production-ready Windows Servers.**
 
-RackStack is a menu-driven PowerShell tool that automates everything between "Windows is installed" and "server is in production." Network configuration, Hyper-V deployment, storage backends (iSCSI, FC, S2D, SMB3, NVMe-oF), domain join, server role templates, AD DS promotion, licensing, VM creation, and dozens more tasks -- all through an interactive console UI with undo support, audit logging, and batch automation.
+RackStack is a menu-driven PowerShell tool that automates everything between "Windows is installed" and "server is in production." Think of it as **sconfig for the modern era** -- network configuration, Hyper-V deployment, storage backends (iSCSI, FC, S2D, SMB3, NVMe-oF), domain join, server role templates, AD DS promotion, licensing, VM creation, health monitoring, drift detection, performance trending, and batch automation -- all through an interactive console UI with undo support, transaction rollback, and audit logging.
 
 Built for MSPs, sysadmins, and infrastructure teams who build servers repeatedly and want it done right every time.
 
@@ -32,6 +32,9 @@ For pre-configuration, download `defaults.example.json`, rename to `defaults.jso
 - **[Cluster Management](Cluster-Management)** -- Cluster creation, dashboard, drain/resume, checkpoints, CSVs
 - **[Hyper-V Replica](Hyper-V-Replica)** -- VM replication, failover, and disaster recovery
 - **[Configuration Export](Configuration-Export)** -- Export configs, save/load profiles, drift detection
+- **[Drift Detection & Baselines](Drift-Detection)** -- Save configuration baselines, compare snapshots, track changes over time
+- **[Health Monitoring & Trends](Health-Monitoring)** -- Expanded health dashboard, performance snapshots, trend reports with "days until full" estimates
+- **[Agent Management](Agent-Management)** -- Multi-agent installer support, status monitoring, batch install
 - **[Server Role Templates](Server-Role-Templates)** -- 10 built-in role templates plus custom templates
 - **[AD DS Promotion](AD-DS-Promotion)** -- Domain Controller promotion wizards (New Forest, Additional DC, RODC)
 

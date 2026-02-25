@@ -76,6 +76,89 @@ Copy `defaults.example.json` to `defaults.json` and customize for your environme
 
 > **New in v1.5.5:** Cloud storage support -- FileServer module natively supports Azure Blob Storage (`StorageType: "azure"`) and static JSON index files (`StorageType: "static"`) for S3/CloudFront. See [FileServer](#fileserver-file-server) and [File Server Setup](File-Server-Setup).
 
+> **New in v1.9.0:** Company defaults -- three-tier configuration with org-wide base config files. See [Company Defaults](#company-defaults-v190).
+
+---
+
+## Company Defaults (v1.9.0)
+
+RackStack supports a **three-tier configuration system** that lets organizations provide a shared base configuration while allowing individual users to override specific settings.
+
+### How It Works
+
+```
+Built-in defaults → company.defaults.json → defaults.json (personal)
+```
+
+1. **Built-in defaults** -- Hardcoded generic values (empty domain, standard names, etc.)
+2. **Company defaults** -- A `<name>.defaults.json` file with org-wide settings (domain, DNS servers, storage config, etc.)
+3. **Personal defaults** -- The user's `defaults.json` with individual overrides
+
+Each tier overrides the previous one. Personal settings always win.
+
+### File Naming
+
+Company defaults files use the pattern `<name>.defaults.json` and are placed in the same directory as the script:
+
+```
+RackStack.exe
+acme.defaults.json      ← company config
+defaults.json           ← personal overrides
+```
+
+Multiple company files are supported (e.g., `acme.defaults.json`, `partner.defaults.json`). The user picks which one to load at startup.
+
+### Creating a Company Defaults File
+
+1. Start with a copy of `defaults.example.json` or your existing `defaults.json`.
+2. Rename it to `<company>.defaults.json` (e.g., `acme.defaults.json`).
+3. Keep only the settings that should be shared across all users (domain, DNS, agent installer, etc.).
+4. Remove personal overrides that vary per user.
+5. Distribute the file alongside the script or executable.
+
+### What Goes Where
+
+| Company defaults | Personal defaults |
+|-----------------|-------------------|
+| Domain name | (rarely overridden) |
+| DNS presets | Additional personal DNS presets |
+| Agent installer config | (rarely overridden) |
+| FileServer URLs and credentials | (rarely overridden) |
+| Storage backend type | (rarely overridden) |
+| iSCSI subnet | (rarely overridden) |
+| VM naming convention | (rarely overridden) |
+| Custom VM templates | Additional personal templates |
+| SAN target mappings | (rarely overridden) |
+
+### Startup Behavior
+
+- **No company files:** Standard behavior (built-in + personal defaults).
+- **One company file:** Auto-prompts: "Load company defaults from 'acme.defaults.json'?" (default: Yes).
+- **Multiple company files:** Shows a numbered picker to choose which company config to load.
+- **Already loaded:** Skips the prompt on subsequent calls to Import-Defaults.
+
+### First-Run Wizard
+
+When no `defaults.json` exists and company files are detected, the wizard:
+1. Lists detected company files.
+2. Offers to adopt one as the base configuration.
+3. Asks "Customize personal overrides now?" -- if no, saves a minimal `defaults.json` and exits.
+4. If yes, proceeds through the normal wizard with company values pre-loaded as defaults.
+
+### Edit Defaults Menu
+
+**Settings > Edit Environment Defaults** now includes:
+
+```
+[9]  Company Defaults          acme
+```
+
+Select `[9]` to switch between company configs, clear the active company config, or see available files.
+
+### Export Behavior
+
+`Export-Defaults` (Save to defaults.json) **never writes to the company file**. It always writes to `defaults.json` only. The active company config name is tracked via a `_companyDefaults` metadata field in the exported JSON.
+
 ---
 
 ## Field Details

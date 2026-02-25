@@ -39,41 +39,53 @@ The `ConfigType` field controls which steps are executed:
 
 | ConfigType | Use Case | Network Behavior | Extra Steps |
 |------------|----------|-------------------|-------------|
-| `VM` | Virtual machines | Configures IP/DNS/gateway on the specified adapter | Steps 1-16 only |
-| `HOST` | Hyper-V hosts | Skips network config unless `AdapterName` is specified (build SET via GUI first) | Steps 1-22, including role templates, DC promotion, SET, storage, MPIO, Defender |
+| `VM` | Virtual machines | Configures IP/DNS/gateway on the specified adapter | Steps 1-16, 23-24 |
+| `HOST` | Hyper-V hosts | Skips network config unless `AdapterName` is specified (build SET via GUI first) | All 24 steps, including role templates, DC promotion, SET, storage, MPIO, Defender, agents, cluster |
 
-Set `ConfigType` to `HOST` when configuring a bare-metal Hyper-V server. The host-specific steps (17-22) are only executed in HOST mode.
+Set `ConfigType` to `HOST` when configuring a bare-metal Hyper-V server. The host-specific steps (17-22) are only executed in HOST mode. Steps 23-24 (agents, cluster validation) run for both config types.
 
 ---
 
-## All 22 Batch Steps
+## Idempotency & Transaction Rollback (v1.8.0)
+
+All 24 batch steps are **idempotent** -- re-running the same configuration safely skips steps that are already in the target state. Each step checks the current system state before making changes. The summary line shows `changed / skipped / failed` counts.
+
+**Transaction rollback**: 11 reversible steps (hostname, IP, timezone, RDP, WinRM, firewall, power plan, local admin, vSwitch, vNICs, Defender) register undo actions as they succeed. If any step fails, batch mode prompts to roll back all completed changes. Non-reversible steps (feature installs, domain join, DC promotion, updates, shared storage) are noted as non-undoable.
+
+A **drift baseline** is automatically saved after batch mode completes (see [Drift Detection](Drift-Detection)).
+
+---
+
+## All 24 Batch Steps
 
 Batch mode processes steps sequentially. Set a value to `null` or `false` to skip that step.
 
-| Step | Field | Description |
-|------|-------|-------------|
-| 1 | `Hostname` | Rename the computer (requires reboot) |
-| 2 | `IPAddress`, `Gateway`, `SubnetCIDR`, `DNS1`, `DNS2` | Configure static IP, gateway, and DNS on the adapter |
-| 3 | `Timezone` | Set the system timezone |
-| 4 | `EnableRDP` | Enable Remote Desktop and firewall rule |
-| 5 | `EnableWinRM` | Enable PowerShell Remoting with Kerberos auth |
-| 6 | `ConfigureFirewall` | Set firewall profiles (Domain=Off, Private=Off, Public=On) |
-| 7 | `SetPowerPlan` | Set the active power plan |
-| 8 | `InstallHyperV` | Install Hyper-V role and management tools |
-| 9 | `InstallMPIO` | Install Multipath I/O feature |
-| 10 | `InstallFailoverClustering` | Install Failover Clustering role and tools |
-| 11 | `CreateLocalAdmin` | Create a local admin account (prompts for password) |
-| 12 | `DisableBuiltInAdmin` | Disable the built-in Administrator account |
-| 13 | `DomainName` | Join an Active Directory domain (prompts for credentials) |
-| 14 | `ServerRoleTemplate` | Install a server role template (see [Server Role Templates](Server-Role-Templates)) |
-| 15 | `PromoteToDC` | Promote to Domain Controller (see [AD DS Promotion](AD-DS-Promotion)) |
-| 16 | `InstallUpdates` | Install Windows Updates (can take 10-60+ minutes) |
-| 17 | `InitializeHostStorage` | Create VM storage directories and set Hyper-V default paths (HOST only) |
-| 18 | `CreateVirtualSwitch` | Create a virtual switch: SET, External, Internal, or Private (HOST only) |
-| 19 | `CustomVNICs` | Create custom virtual NICs on the External/SET switch (HOST only) |
-| 20 | `ConfigureSharedStorage` | Configure the storage backend: iSCSI NICs, FC scan, S2D, SMB3, or NVMe (HOST only) |
-| 21 | `ConfigureMPIO` | Configure MPIO multipath for iSCSI or FC backends (HOST only) |
-| 22 | `ConfigureDefenderExclusions` | Add Defender exclusions for Hyper-V paths (HOST only) |
+| Step | Field | Description | Idempotent | Undoable |
+|------|-------|-------------|:---:|:---:|
+| 1 | `Hostname` | Rename the computer (requires reboot) | Yes | Yes |
+| 2 | `IPAddress`, `Gateway`, `SubnetCIDR`, `DNS1`, `DNS2` | Configure static IP, gateway, and DNS | Yes | Yes |
+| 3 | `Timezone` | Set the system timezone | Yes | Yes |
+| 4 | `EnableRDP` | Enable Remote Desktop and firewall rule | Yes | Yes |
+| 5 | `EnableWinRM` | Enable PowerShell Remoting | Yes | Yes |
+| 6 | `ConfigureFirewall` | Set firewall profiles | Yes | Yes |
+| 7 | `SetPowerPlan` | Set the active power plan | Yes | Yes |
+| 8 | `InstallHyperV` | Install Hyper-V role | Yes | No |
+| 9 | `InstallMPIO` | Install Multipath I/O | Yes | No |
+| 10 | `InstallFailoverClustering` | Install Failover Clustering | Yes | No |
+| 11 | `CreateLocalAdmin` | Create a local admin account | Yes | Yes |
+| 12 | `DisableBuiltInAdmin` | Disable built-in Administrator | Yes | No |
+| 13 | `DomainName` | Join an AD domain | Yes | No |
+| 14 | `ServerRoleTemplate` | Install server role template | Yes | No |
+| 15 | `PromoteToDC` | Promote to Domain Controller | Yes | No |
+| 16 | `InstallUpdates` | Install Windows Updates | No | No |
+| 17 | `InitializeHostStorage` | Create VM directories, set Hyper-V paths (HOST) | Yes | No |
+| 18 | `CreateVirtualSwitch` | Create a virtual switch (HOST) | Yes | Yes |
+| 19 | `CustomVNICs` | Create custom vNICs on switch (HOST) | Yes | Yes |
+| 20 | `ConfigureSharedStorage` | Configure storage backend (HOST) | No | No |
+| 21 | `ConfigureMPIO` | Configure MPIO multipath (HOST) | No | No |
+| 22 | `ConfigureDefenderExclusions` | Add Defender exclusions (HOST) | Yes | Yes |
+| 23 | `InstallAgents` / `InstallAgent` | Install RMM/MSP agents (see [Agent Management](Agent-Management)) | Yes | No |
+| 24 | `ValidateCluster` | Run cluster readiness checks | N/A | N/A |
 
 ---
 
@@ -203,6 +215,9 @@ These fields are only processed when `ConfigType` is `HOST`:
 | `SMB3SharePath` | string/null | null | UNC path to SMB3 share (e.g., `"\\\\server\\share"`). Only used with `StorageBackendType: "SMB3"` |
 | `ConfigureMPIO` | bool | false | Configure MPIO multipath for iSCSI or FC backends |
 | `ConfigureDefenderExclusions` | bool | false | Add Defender exclusions for Hyper-V and VM storage paths |
+| `InstallAgents` | array/null | null | Array of agent ToolNames to install (e.g., `["Kaseya", "Datto RMM"]`). See [Agent Management](Agent-Management) |
+| `InstallAgent` | bool | false | Install the primary agent only (backward-compatible; use `InstallAgents` array for multi-agent) |
+| `ValidateCluster` | bool | false | Run cluster readiness checks (nodes, quorum, CSVs, networks) after clustering steps |
 
 ---
 
@@ -307,7 +322,9 @@ Before executing any steps, batch mode runs a full validation pass:
     "ConfigureSharedStorage": true,
     "iSCSIHostNumber": null,
     "ConfigureMPIO": true,
-    "ConfigureDefenderExclusions": true
+    "ConfigureDefenderExclusions": true,
+    "InstallAgents": ["Kaseya"],
+    "ValidateCluster": false
 }
 ```
 
@@ -317,9 +334,12 @@ Before executing any steps, batch mode runs a full validation pass:
 
 - **Clone servers fast:** Configure one server interactively, use "Generate from Current State" to export, then change only `Hostname` and `IPAddress` for each clone.
 - **Skip with null:** Set any value to `null` to skip that step entirely.
-- **Order matters:** Steps run in order 1-22. Domain join (step 13) runs before role templates and DC promotion (steps 14-15) so the server is domain-joined first. Updates (step 16) run after role installation.
+- **Safe to re-run:** All steps are idempotent -- running the same config twice skips everything that's already done. No duplicate changes, no errors.
+- **Order matters:** Steps run in order 1-24. Domain join (step 13) runs before role templates and DC promotion (steps 14-15) so the server is domain-joined first. Updates (step 16) run after role installation. Agent install (step 23) and cluster validation (step 24) run last.
+- **Rollback on failure:** If a step fails, you'll be prompted to undo all reversible changes made so far. This prevents half-configured servers.
 - **Credentials:** `CreateLocalAdmin`, `DomainName`, and `PromoteToDC` will pause for interactive password/credential entry even in batch mode. All other steps are fully automated.
 - **Auto-reboot:** When `AutoReboot` is `true` and changes require a reboot, there is a 10-second countdown. Press Ctrl+C to cancel.
+- **Baseline capture:** A drift baseline is automatically saved after batch mode, so you can track any future configuration changes.
 - **Transcript logging:** Batch mode creates a transcript log in the configured temp directory for audit purposes.
 
 ---
