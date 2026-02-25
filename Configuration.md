@@ -50,6 +50,7 @@ Copy `defaults.example.json` to `defaults.json` and customize for your environme
 | `Domain` | Default Active Directory domain for domain join |
 | `LocalAdminName` | Local administrator account name |
 | `TempPath` | Directory for transcripts, reports, and exports (default: `C:\Temp`) |
+| `TimeZoneRegion` | Skip timezone continent picker, jump to a region (e.g., `"North America"`, `"Europe"`) |
 | `DNSPresets` | Custom DNS server presets, merged with built-in (Google, Cloudflare, Quad9, OpenDNS) |
 | `iSCSISubnet` | First 3 octets of your iSCSI network |
 | `SANTargetMappings` | SAN target IP suffix-to-label mappings for iSCSI auto-detect |
@@ -77,6 +78,36 @@ Copy `defaults.example.json` to `defaults.json` and customize for your environme
 > **New in v1.5.5:** Cloud storage support -- FileServer module natively supports Azure Blob Storage (`StorageType: "azure"`) and static JSON index files (`StorageType: "static"`) for S3/CloudFront. See [FileServer](#fileserver-file-server) and [File Server Setup](File-Server-Setup).
 
 > **New in v1.9.0:** Company defaults -- three-tier configuration with org-wide base config files. See [Company Defaults](#company-defaults-v190).
+
+> **New in v1.9.5:** World timezone support -- 58 curated timezones across 7 regions. `TimeZoneRegion` setting to skip the continent picker. See [Timezone](#timezone-v195).
+
+---
+
+## Timezone (v1.9.5)
+
+The timezone configuration menu now supports **world timezones** organized into 7 regions:
+
+| Region | Timezones |
+|--------|-----------|
+| North America | 13 (Eastern, Central, Mountain, Pacific, Alaska, Hawaii, etc.) |
+| South America | 9 (Brasilia, Buenos Aires, Bogota/Lima, Santiago, etc.) |
+| Europe | 9 (London, Berlin, Paris, Moscow, etc.) |
+| Africa | 6 (Johannesburg, Cairo, Lagos, Nairobi, etc.) |
+| Asia | 11 (Dubai, India, Beijing, Tokyo, Seoul, etc.) |
+| Oceania/Pacific | 9 (Sydney, Auckland, Perth, Fiji, etc.) |
+| UTC/Manual | 1 (UTC) |
+
+An **[A] Show all system timezones** option displays every timezone registered on the OS, paginated 20 at a time.
+
+### TimeZoneRegion
+
+```json
+"TimeZoneRegion": "North America"
+```
+
+When set, the timezone menu skips the continent picker and jumps directly to the specified region's timezone list. Useful for organizations that always deploy to the same region.
+
+Valid values: `"North America"`, `"South America"`, `"Europe"`, `"Africa"`, `"Asia"`, `"Oceania/Pacific"`, `"UTC/Manual"`. Leave empty (`""`) to show the full region picker.
 
 ---
 
