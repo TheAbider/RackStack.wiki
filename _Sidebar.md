@@ -34,6 +34,7 @@
 
 **Reference**
 - [Troubleshooting](Troubleshooting)
+- [Error Codes](Error-Codes)
 
 ---
 
