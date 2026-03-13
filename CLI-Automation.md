@@ -9,7 +9,7 @@ Added in v1.22.0. The `-Action` parameter triggers headless mode -- no menus, no
 ## Quick Start
 
 ```powershell
-RackStack.exe -Action <Action> [-Tier <Tier>] [-Config <path>] [-Silent]
+RackStack.exe -Action <Action> [-Tier <Tier>] [-Config <path>] [-OutputFormat <Format>] [-Silent]
 ```
 
 Run as Administrator. When `-Action` is specified, RackStack runs the action and exits with code `0` (success) or `1` (error).
@@ -111,6 +111,203 @@ The `-Silent` switch auto-confirms all prompts and uses safe defaults. No user i
 ```
 
 This is essential for unattended automation -- without `-Silent`, some actions may pause for confirmation.
+
+---
+
+## JSON Output Mode
+
+Added in v1.23.0. The `-OutputFormat` parameter controls how results are returned. The default is `Console` (human-readable table output). Set `-OutputFormat JSON` to get machine-parseable JSON on stdout, which is ideal for automation pipelines that need to process results programmatically.
+
+```powershell
+.\RackStack.exe -Action HealthCheck -OutputFormat JSON -Silent
+```
+
+When `-OutputFormat JSON` is used, RackStack writes a single JSON object to stdout and suppresses all decorative console output (banners, colors, box-drawing). Exit codes still work the same way (`0` success, `1` error).
+
+### HealthCheck / QuickScan JSON
+
+`HealthCheck` and `QuickScan` return the same JSON structure. QuickScan simply combines multiple checks into one pass.
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.23.0",
+  "Action": "HealthCheck",
+  "Hostname": "SERVER01",
+  "Timestamp": "2026-03-13T14:30:00Z",
+  "Health": "Warning",
+  "Issues": 2,
+  "Sections": {
+    "System": {
+      "Hostname": "SERVER01",
+      "OS": "Microsoft Windows Server 2022 Datacenter",
+      "Build": "20348.2340",
+      "Uptime": "14.06:22:15",
+      "LastBoot": "2026-02-27T08:07:45Z"
+    },
+    "CPU": {
+      "Name": "Intel Xeon E-2388G",
+      "Cores": 8,
+      "LogicalProcessors": 16,
+      "UsagePercent": 12.4,
+      "Status": "OK"
+    },
+    "Memory": {
+      "TotalGB": 64.0,
+      "UsedGB": 38.2,
+      "FreeGB": 25.8,
+      "UsagePercent": 59.7,
+      "Status": "OK"
+    },
+    "Disks": [
+      {
+        "Drive": "C:",
+        "Label": "System",
+        "SizeGB": 237.0,
+        "FreeGB": 82.4,
+        "FreePercent": 34.8,
+        "Status": "OK"
+      },
+      {
+        "Drive": "D:",
+        "Label": "Data",
+        "SizeGB": 931.5,
+        "FreeGB": 45.1,
+        "FreePercent": 4.8,
+        "Status": "Warning"
+      }
+    ],
+    "NetworkAdapters": [
+      {
+        "Name": "Ethernet 1",
+        "Status": "Up",
+        "Speed": "10 Gbps",
+        "IPAddress": "10.0.1.50",
+        "VLAN": 100
+      }
+    ],
+    "Services": {
+      "Total": 142,
+      "Running": 98,
+      "Stopped": 44,
+      "FailedAutoStart": [
+        {
+          "Name": "wuauserv",
+          "DisplayName": "Windows Update",
+          "StartType": "Automatic",
+          "Status": "Stopped"
+        }
+      ]
+    },
+    "Firewall": {
+      "Domain": true,
+      "Private": true,
+      "Public": true
+    }
+  }
+}
+```
+
+The `Health` field is one of `OK`, `Warning`, or `Critical`. The `Issues` field is a count of items flagged as `Warning` or `Critical` across all sections (e.g., low disk space, failed auto-start services). Individual items include a `Status` field where applicable.
+
+### Cleanup / Debloat JSON
+
+`Cleanup` and `Debloat` return a simpler structure focused on what action was taken and its result.
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.23.0",
+  "Action": "Cleanup",
+  "Hostname": "SERVER01",
+  "Timestamp": "2026-03-13T14:35:00Z",
+  "Profile": "Standard",
+  "Status": "Success",
+  "Summary": {
+    "SpaceRecoveredMB": 2480,
+    "ItemsCleaned": 14
+  }
+}
+```
+
+For Debloat:
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.23.0",
+  "Action": "Debloat",
+  "Hostname": "SERVER01",
+  "Timestamp": "2026-03-13T14:40:00Z",
+  "Profile": "Standard",
+  "Status": "Success",
+  "Summary": {
+    "AppsRemoved": 8,
+    "ServicesDisabled": 3,
+    "TasksDisabled": 5
+  }
+}
+```
+
+### Parsing JSON in PowerShell
+
+Pipe the output directly to `ConvertFrom-Json` for object access:
+
+```powershell
+$result = .\RackStack.exe -Action HealthCheck -OutputFormat JSON -Silent | ConvertFrom-Json
+$result.Sections.Disks | Where-Object { $_.FreePercent -lt 10 } | Format-Table Drive, FreeGB, Status
+```
+
+Check for issues across a fleet:
+
+```powershell
+$servers = @("SERVER01", "SERVER02", "SERVER03")
+$reports = Invoke-Command -ComputerName $servers -ScriptBlock {
+    C:\Temp\RackStack\RackStack.exe -Action HealthCheck -OutputFormat JSON -Silent | ConvertFrom-Json
+}
+$reports | Where-Object { $_.Health -ne "OK" } | Select-Object Hostname, Health, Issues
+```
+
+### Ansible Playbook with JSON Parsing
+
+```yaml
+- name: Health check fleet with JSON output
+  hosts: windows_servers
+  tasks:
+    - name: Run RackStack health check (JSON)
+      win_shell: |
+        C:\Temp\RackStack\RackStack.exe -Action HealthCheck -OutputFormat JSON -Silent
+      register: rackstack_raw
+      failed_when: rackstack_raw.rc != 0
+
+    - name: Parse JSON output
+      set_fact:
+        health_report: "{{ rackstack_raw.stdout | from_json }}"
+
+    - name: Flag unhealthy servers
+      debug:
+        msg: "{{ inventory_hostname }} is {{ health_report.Health }} with {{ health_report.Issues }} issue(s)"
+      when: health_report.Health != "OK"
+
+    - name: Collect low-disk warnings
+      set_fact:
+        low_disks: "{{ health_report.Sections.Disks | selectattr('Status', 'equalto', 'Warning') | list }}"
+
+    - name: Report low disk space
+      debug:
+        msg: "{{ inventory_hostname }} drive {{ item.Drive }} has {{ item.FreeGB }}GB free ({{ item.FreePercent }}%)"
+      loop: "{{ low_disks }}"
+      when: low_disks | length > 0
+```
+
+### Output Format Reference
+
+| Value | Behavior |
+|-------|----------|
+| `Console` | Human-readable tables with color and box-drawing (default) |
+| `JSON` | Single JSON object on stdout, no decorative output |
+
+`-OutputFormat` applies to all actions. If omitted, `Console` is used. The parameter has no effect on exit codes or transcript logging -- both work the same regardless of output format.
 
 ---
 
