@@ -365,6 +365,39 @@ Requires at least 2 snapshot files. Pair with `-Action Snapshot` scheduled via W
 
 **Note:** `-Tier` is ignored for this action.
 
+### CertCheck
+
+Audits certificate expiry across five local machine certificate stores: Personal (My), Trusted Root CA, Intermediate CA, Web Hosting, and Remote Desktop. Categorizes each certificate as Expired, Critical (≤7 days), Warning (≤30 days), Expiring (≤90 days), or Valid.
+
+```powershell
+.\RackStack.exe -Action CertCheck -OutputFormat JSON -Silent
+```
+
+**Note:** `-Tier` and `-Config` are ignored for this action.
+
+### ReportHTML
+
+Generates HTML reports from the command line. Requires `-Config` to specify the report type: `Health`, `Readiness`, or `Trend`. Reports are saved to the Desktop with a timestamped filename.
+
+```powershell
+# Generate a health report
+.\RackStack.exe -Action ReportHTML -Config Health -Silent
+
+# Generate a readiness report
+.\RackStack.exe -Action ReportHTML -Config Readiness -Silent
+
+# Generate a trend report (requires saved performance snapshots)
+.\RackStack.exe -Action ReportHTML -Config Trend -Silent
+```
+
+| Report Type | Content |
+|-------------|---------|
+| `Health` | System performance, storage health, network status, security posture |
+| `Readiness` | Deployment readiness assessment |
+| `Trend` | Performance trend visualization over time |
+
+**Note:** `-Tier` is ignored for this action.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -385,7 +418,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`) ignore the `-Tier` parameter.
 
 ---
 
@@ -877,6 +910,56 @@ The Export action combines four data collection passes into a single JSON object
 ```
 
 Direction values: `Rising` (last - first > 5%), `Falling` (first - last > 5%), `Stable` (within 5%). Requires at least 2 snapshot files.
+
+### CertCheck JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.34.0",
+  "Action": "CertCheck",
+  "Timestamp": "2026-03-13T18:00:00",
+  "Hostname": "SERVER01",
+  "Summary": {
+    "Total": 47,
+    "Expired": 1,
+    "Critical": 0,
+    "Warning": 2,
+    "Expiring": 5,
+    "Valid": 39
+  },
+  "Certificates": [
+    {
+      "Store": "Personal (My)",
+      "Subject": "CN=server01.contoso.com",
+      "Thumbprint": "A1B2C3D4E5F6...",
+      "Expires": "2026-04-01",
+      "DaysLeft": 19,
+      "Status": "Warning"
+    }
+  ]
+}
+```
+
+Status values: `Expired` (past due), `Critical` (≤7 days), `Warning` (≤30 days), `Expiring` (≤90 days), `Valid` (>90 days). Scans 5 stores: Personal (My), Trusted Root CA, Intermediate CA, Web Hosting, Remote Desktop.
+
+### ReportHTML JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.34.0",
+  "Action": "ReportHTML",
+  "Timestamp": "2026-03-13T18:00:00",
+  "Hostname": "SERVER01",
+  "ReportType": "Health",
+  "OutputPath": "C:\\Users\\Admin\\Desktop\\HealthReport_20260313_180000.html",
+  "Generated": true,
+  "FileSizeKB": 42.5
+}
+```
+
+The `Generated` flag indicates whether the HTML file was successfully created. `ReportType` matches the `-Config` parameter value (Health, Readiness, or Trend).
 
 ### Parsing JSON in PowerShell
 
