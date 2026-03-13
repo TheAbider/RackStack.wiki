@@ -156,6 +156,37 @@ $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccou
 Register-ScheduledTask -TaskName "RackStack Metrics" -Action $action -Trigger $trigger -Principal $principal -Description "Collect performance snapshots for trend analysis"
 ```
 
+### Compliance
+
+Runs a unified compliance report combining system health, deployment readiness checks, and optional drift detection into a single output.
+
+**Basic compliance check:**
+
+```powershell
+.\RackStack.exe -Action Compliance -OutputFormat JSON -Silent
+```
+
+**With drift comparison against a saved baseline:**
+
+```powershell
+.\RackStack.exe -Action Compliance -Config "C:\baselines\server01.json" -OutputFormat JSON -Silent
+```
+
+The readiness assessment checks 15+ items across identity (hostname, domain), remote access (RDP, WinRM), roles (Hyper-V, MPIO, Failover Clustering), network (firewall, adapters, DNS), system (power plan, reboot pending, licensing, time sync), storage (C: drive space), and security (Defender). Each check returns OK, Warn, or Fail.
+
+**Fleet compliance monitoring:**
+
+```powershell
+$servers = @("SERVER01", "SERVER02", "SERVER03")
+$reports = Invoke-Command -ComputerName $servers -ScriptBlock {
+    C:\Temp\RackStack\RackStack.exe -Action Compliance -OutputFormat JSON -Silent | ConvertFrom-Json
+}
+$reports | Select-Object @{N='Host';E={$_.Hostname}},
+    @{N='Health';E={$_.Health.Health}},
+    @{N='Readiness';E={"$($_.Readiness.Score)%"}},
+    @{N='Issues';E={$_.Health.Issues}} | Format-Table
+```
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -176,7 +207,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`) ignore the `-Tier` parameter.
 
 ---
 
@@ -459,6 +490,44 @@ The `Baseline` field contains the full captured state (same structure as a saved
   "SavedTo": "C:\\Users\\admin\\.rackstackconfig\\metrics\\SERVER01_20260313_143000.json"
 }
 ```
+
+### Compliance JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.29.0",
+  "Action": "Compliance",
+  "Hostname": "SERVER01",
+  "Timestamp": "2026-03-13T14:30:00",
+  "Health": {
+    "Hostname": "SERVER01",
+    "Health": "Warning",
+    "Issues": 1,
+    "Sections": { ... }
+  },
+  "Readiness": {
+    "Score": 87,
+    "Passed": 13,
+    "Total": 15,
+    "Checks": [
+      { "Category": "Identity", "Name": "Hostname", "Value": "SERVER01", "Status": "OK" },
+      { "Category": "Remote Access", "Name": "RDP", "Value": "Enabled", "Status": "OK" },
+      { "Category": "System", "Name": "Power Plan", "Value": "Balanced", "Status": "Warn" },
+      { "Category": "Security", "Name": "Defender Real-Time", "Value": "DISABLED", "Status": "Fail" }
+    ]
+  },
+  "Drift": {
+    "Baseline": "C:\\baselines\\server01.json",
+    "DriftCount": 2,
+    "Checks": [
+      { "Setting": "Timezone", "Expected": "Eastern Standard Time", "Current": "Pacific Standard Time", "Match": false }
+    ]
+  }
+}
+```
+
+The `Readiness.Score` field is a percentage (0-100). The `Drift` section is only present when `-Config` is provided. Each readiness check has a `Status` of `OK`, `Warn`, or `Fail`.
 
 ### Parsing JSON in PowerShell
 
