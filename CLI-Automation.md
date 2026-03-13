@@ -318,27 +318,43 @@ Console output shows a color-coded table with OK/DIFF indicators. JSON output in
 
 ### Export
 
-Added in v1.33.0, enhanced in v1.36.0. Captures a comprehensive 8-section server profile in a single pass.
+Added in v1.33.0, expanded to 11 sections in v1.38.0. Captures a comprehensive server profile in a single pass.
 
 ```powershell
-# Complete server profile in one command
+# Full 11-section server profile
 .\RackStack.exe -Action Export -OutputFormat JSON -Silent > server01-export.json
+
+# Partial export — only specific sections
+.\RackStack.exe -Action Export -Config "Health,Hardening,Network" -OutputFormat JSON -Silent
 ```
 
-**Sections collected (8 steps):**
+**All 11 sections:**
 
-| Step | Section | Data |
-|------|---------|------|
-| 1 | Health | System health check (same as `-Action HealthCheck`) |
-| 2 | Inventory | Hardware, OS, roles, volumes (same as `-Action Inventory`) |
-| 3 | Hardening | CIS-lite security posture score + per-check details (same as `-Action Harden`) |
-| 4 | Snapshot | Real-time CPU, memory, disk performance counters (same as `-Action Snapshot`) |
-| 5 | Certificates | Expiry audit across 5 stores: Personal, Root CA, Intermediate CA, Web Hosting, Remote Desktop. Categorized as Expired/Critical/Warning/Expiring/Valid |
-| 6 | ListeningPorts | TCP listeners with process names and well-known service labels |
-| 7 | Software | Installed software from 64-bit and 32-bit registry hives, deduplicated |
-| 8 | Uptime | CIM uptime with status (OK/Warning/Critical) + reboot history (planned and unexpected) |
+| Section | Data |
+|---------|------|
+| `Health` | System health check (same as `-Action HealthCheck`) |
+| `Inventory` | Hardware, OS, roles, volumes (same as `-Action Inventory`) |
+| `Hardening` | CIS-lite security posture score + per-check details (same as `-Action Harden`) |
+| `Snapshot` | Real-time CPU, memory, disk performance counters (same as `-Action Snapshot`) |
+| `Certificates` | Expiry audit across 5 stores: Personal, Root CA, Intermediate CA, Web Hosting, Remote Desktop |
+| `ListeningPorts` | TCP listeners with process names and well-known service labels |
+| `Software` | Installed software from 64-bit and 32-bit registry hives, deduplicated |
+| `Uptime` | CIM uptime with status (OK/Warning/Critical) + reboot history |
+| `Services` | Key service status audit from configurable monitored service list |
+| `Events` | Critical/Error event log summary from System + Application (last 24 hours) |
+| `Network` | Adapter configuration: IPv4, gateway, DNS, VLAN, NIC error counters |
 
-This eliminates the need to run 8 separate CLI actions. The JSON output is a single object with all sections as top-level keys.
+**Section filtering:** Use `-Config` with a comma-separated list of section names to run only the sections you need. The JSON output includes a `Sections` array showing which sections were included, and only contains keys for sections that were run.
+
+```powershell
+# Quick security audit
+.\RackStack.exe -Action Export -Config "Hardening,Certificates,ListeningPorts,Services" -OutputFormat JSON
+
+# Network and services only
+.\RackStack.exe -Action Export -Config "Network,Services" -OutputFormat JSON
+```
+
+Invalid section names produce an error with the list of valid names.
 
 **Fleet export pipeline:**
 
@@ -353,7 +369,7 @@ foreach ($s in $servers) {
 .\RackStack.exe -Action Aggregate -Config "C:\Reports" -OutputFormat JSON
 ```
 
-**Note:** `-Tier` and `-Config` are ignored for this action.
+**Note:** `-Tier` is ignored. `-Config` is used for section filtering (default: all 11 sections).
 
 ### Trend
 
@@ -968,62 +984,26 @@ For Snapshot comparisons, each difference item includes a `Delta` field showing 
 ```json
 {
   "Tool": "RackStack",
-  "Version": "1.36.0",
+  "Version": "1.38.0",
   "Action": "Export",
   "Hostname": "SERVER01",
   "Timestamp": "2026-03-13T17:00:00",
+  "Sections": ["Health", "Inventory", "Hardening", "Snapshot", "Certificates", "ListeningPorts", "Software", "Uptime", "Services", "Events", "Network"],
   "Health": { "OverallHealth": "OK", "IssueCount": 0 },
   "Inventory": { "OS": { "Caption": "..." }, "CPU": { "Cores": 24 }, "MemoryGB": 128 },
-  "Hardening": {
-    "Score": 72,
-    "Total": 18,
-    "Passed": 13,
-    "Failed": 3,
-    "Warnings": 1,
-    "Info": 1,
-    "Checks": [
-      { "Category": "Protocol", "Name": "SMBv1 Disabled", "Value": "True", "Status": "Pass" }
-    ]
-  },
+  "Hardening": { "Score": 72, "Total": 18, "Passed": 13, "Failed": 3, "Warnings": 1, "Info": 1, "Checks": [...] },
   "Snapshot": { "CPUPercent": 45.2, "MemoryUsedPercent": 63.4, "Disks": [...] },
-  "Certificates": {
-    "Total": 42,
-    "Expired": 1,
-    "Critical": 0,
-    "Items": [
-      { "Store": "Personal (My)", "Subject": "CN=server01.contoso.local", "Expires": "2026-01-15", "DaysLeft": -57, "Status": "Expired" }
-    ]
-  },
-  "ListeningPorts": {
-    "Count": 18,
-    "Ports": [
-      { "Port": 3389, "Address": "0.0.0.0", "Process": "svchost", "Service": "RDP" },
-      { "Port": 445, "Address": "0.0.0.0", "Process": "System", "Service": "SMB" }
-    ]
-  },
-  "Software": {
-    "Count": 35,
-    "Items": [
-      { "Name": "Microsoft Visual C++ 2019", "Version": "14.28.29913", "Publisher": "Microsoft" }
-    ]
-  },
-  "Uptime": {
-    "LastBoot": "2026-03-01T08:15:00",
-    "Days": 12.36,
-    "Display": "12d 8h 45m",
-    "Status": "OK",
-    "Reboots": {
-      "Total": 3,
-      "Unexpected": 0,
-      "Events": [
-        { "Time": "2026-03-01T08:14:30", "Type": "Planned", "Reason": "The process C:\\Windows\\system32\\..." }
-      ]
-    }
-  }
+  "Certificates": { "Total": 42, "Expired": 1, "Critical": 0, "Items": [...] },
+  "ListeningPorts": { "Count": 18, "Ports": [...] },
+  "Software": { "Count": 35, "Items": [...] },
+  "Uptime": { "LastBoot": "2026-03-01T08:15:00", "Days": 12.36, "Display": "12d 8h 45m", "Status": "OK", "Reboots": { "Total": 3, "Unexpected": 0, "Events": [...] } },
+  "Services": { "Total": 13, "Running": 11, "Stopped": 2, "Misconfigured": 1, "Items": [...] },
+  "Events": { "TimeWindowHours": 24, "Critical": 0, "Error": 12, "TopSources": [...], "Items": [...] },
+  "Network": { "Total": 4, "Up": 3, "Down": 1, "NICErrors": 0, "Adapters": [...] }
 }
 ```
 
-The Export action combines eight data collection passes into a single JSON object. The first four sections (`Health`, `Inventory`, `Hardening`, `Snapshot`) match their standalone action formats. The additional four sections (`Certificates`, `ListeningPorts`, `Software`, `Uptime`) match the formats of their respective standalone actions (`CertCheck`, `ListeningPorts`, `SoftwareList`, `Uptime`).
+The `Sections` array lists which sections were included. When using `-Config` to filter, only the requested section keys appear in the JSON. Each section matches the format of its corresponding standalone action (ServiceAudit, EventAudit, NetInfo, etc.).
 
 ### Trend JSON
 
