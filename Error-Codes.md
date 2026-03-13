@@ -113,6 +113,19 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Re-export the profile from the current version of RackStack to ensure compatibility.
 - Check the batch mode documentation for the expected profile schema.
 
+### RS-1009
+
+**Windows Update operation failed**
+
+**Cause:** A Windows Update scan or installation failed. The Windows Update service may be stopped, the update catalog may be unreachable, or a previous update is pending a reboot before new updates can be installed.
+
+**Resolution:**
+- Restart the Windows Update service: `Restart-Service wuauserv`.
+- Check for pending reboots: `Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'`.
+- Reboot the server and retry if a reboot is pending.
+- Run `sfc /scannow` and `DISM /Online /Cleanup-Image /RestoreHealth` to repair component store corruption.
+- Verify internet connectivity to Microsoft Update servers.
+
 ---
 
 ## Networking (RS-2xxx)
@@ -246,6 +259,18 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Verify the default gateway is configured and reachable.
 - Check Windows Firewall on both endpoints for blocking rules.
 
+### RS-2012
+
+**Remote Desktop configuration failed**
+
+**Cause:** Remote Desktop could not be enabled or configured. The registry key or firewall rule modification failed, the TermService may be disabled, or Group Policy is overriding the local configuration.
+
+**Resolution:**
+- Check if Group Policy is blocking RDP: `gpresult /H gpreport.html` and review Remote Desktop policies.
+- Manually enable via registry: `Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name 'fDenyTSConnections' -Value 0`.
+- Enable the firewall rule: `Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'`.
+- Start the service: `Set-Service TermService -StartupType Automatic; Start-Service TermService`.
+
 ---
 
 ## Security (RS-3xxx)
@@ -322,6 +347,18 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Unlock if needed: `Unlock-ADAccount <user>` or `Enable-LocalUser <user>`.
 - For domain accounts, confirm a domain controller is reachable.
 
+### RS-3007
+
+**Defender exclusion operation failed**
+
+**Cause:** A Windows Defender exclusion could not be added or removed. The path may not exist, the Defender service may not be running, or another security product has taken over real-time protection and disabled the Defender PowerShell module.
+
+**Resolution:**
+- Verify Defender is active: `Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled`.
+- Check if the path exists before adding: `Test-Path <path>`.
+- Add exclusion manually: `Add-MpPreference -ExclusionPath '<path>'`.
+- If a third-party AV is installed, Defender exclusions may not apply.
+
 ---
 
 ## Roles / Features (RS-4xxx)
@@ -397,6 +434,31 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Install the feature: `Install-WindowsFeature Storage-Replica -IncludeManagementTools -Restart`.
 - For unlimited volumes, use Windows Server Datacenter edition.
 - Ensure all partner servers run the same or compatible Server version.
+
+### RS-4007
+
+**Cluster creation failed**
+
+**Cause:** A new failover cluster could not be created. Common causes include missing prerequisites (AD computer object permissions, DNS), network misconfiguration, or validation test failures that prevent cluster formation.
+
+**Resolution:**
+- Run cluster validation first: `Test-Cluster -Node <node1>,<node2>`.
+- Ensure the cluster CNO (Computer Name Object) can be created in AD — verify Create Computer Objects permission on the target OU.
+- Check that all nodes have at least one common network for cluster communication.
+- Review the validation report at `C:\Windows\Cluster\Reports\` for specific failures.
+- Ensure DNS is working: all nodes must resolve each other by FQDN.
+
+### RS-4008
+
+**Cluster node operation failed**
+
+**Cause:** A cluster node operation (join, evict, pause, resume, drain) failed. The node may be unreachable, the cluster service may not be running, or workloads could not be migrated off the node before draining.
+
+**Resolution:**
+- Check cluster service status: `Get-Service ClusSvc` on the target node.
+- Verify network connectivity between cluster nodes.
+- For drain failures, check if VMs have anti-affinity rules or cannot migrate: `Get-ClusterGroup | Where-Object OwnerNode -eq <node>`.
+- For eviction, ensure the node is drained first: `Suspend-ClusterNode -Name <node> -Drain`.
 
 ---
 
@@ -486,6 +548,18 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Update the storage path in RackStack configuration if the location has changed.
 - Ensure the drive is online: `Get-Disk | Where-Object IsOffline -eq $true | Set-Disk -IsOffline $false`.
 
+### RS-5008
+
+**Hyper-V Replica operation failed**
+
+**Cause:** A Hyper-V Replica operation (enable, test failover, planned failover, reverse, or remove replication) failed. The replica server may be unreachable, replication health may be in a warning/critical state, or the VM may be in an incompatible state for the requested operation.
+
+**Resolution:**
+- Check replication health: `Get-VMReplication -VMName <vm> | Select-Object Health, State`.
+- Verify the replica server is reachable: `Test-NetConnection -ComputerName <replica-server> -Port 80`.
+- Resume replication if paused: `Resume-VMReplication -VMName <vm>`.
+- For test failover failures, ensure the test network is configured on the replica server.
+
 ---
 
 ## Storage / Cluster (RS-6xxx)
@@ -550,6 +624,42 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Move the CSV owner to another node: `Move-ClusterSharedVolume <csv-name> -Node <node>`.
 - Verify underlying storage connectivity (iSCSI sessions, MPIO paths, physical disk health).
 
+### RS-6006
+
+**Disk operation failed**
+
+**Cause:** A disk operation (initialize, bring online/offline, clear) failed. The disk may be in use by another process, locked by a cluster, or have a read-only attribute set. Storage controller issues or failing hardware can also cause this error.
+
+**Resolution:**
+- Check disk status: `Get-Disk | Select-Object Number, FriendlyName, OperationalStatus, HealthStatus`.
+- Clear read-only: `Set-Disk -Number <n> -IsReadOnly $false`.
+- Bring online: `Set-Disk -Number <n> -IsOffline $false`.
+- If the disk is clustered, remove it from the cluster first or manage it from the owner node.
+
+### RS-6007
+
+**Partition operation failed**
+
+**Cause:** A partition create, delete, extend, or shrink operation failed. The disk may not have enough free space, the partition may be in use, or the operation requires unmounting the volume first.
+
+**Resolution:**
+- Check available space: `Get-Partition -DiskNumber <n> | Select-Object PartitionNumber, Size`.
+- Ensure the volume is not in use by stopping services that reference it.
+- For extend operations, verify contiguous unallocated space exists after the partition.
+- Use `Resize-Partition -DiskNumber <n> -PartitionNumber <p> -Size <bytes>` for precise sizing.
+
+### RS-6008
+
+**Disk cleanup operation failed**
+
+**Cause:** A disk cleanup operation (Disk Cleanup tool, component store cleanup, or shadow copy deletion) failed. The cleanmgr utility may not be installed (Server Core), the component store may be corrupted, or a VSS writer is in a failed state.
+
+**Resolution:**
+- On Server Core, install the Desktop Experience feature or use DISM directly: `DISM /Online /Cleanup-Image /StartComponentCleanup`.
+- Check VSS writers: `vssadmin list writers` and look for failed or unstable writers.
+- For shadow copy deletion: `vssadmin delete shadows /for=C: /oldest`.
+- Run `sfc /scannow` if the component store is corrupted.
+
 ---
 
 ## Configuration / Export (RS-7xxx)
@@ -613,6 +723,19 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Open firewall: `Enable-NetFirewallRule -DisplayName 'Hyper-V Replica HTTP*'` (port 80) or HTTPS (port 443).
 - For clusters, configure a Hyper-V Replica Broker role in Failover Cluster Manager.
 - Ensure both servers can resolve each other's FQDNs.
+
+### RS-7006
+
+**Scheduled task operation failed**
+
+**Cause:** A scheduled task could not be created, modified, imported, or registered. The task XML may be malformed, the specified user account may not have "Log on as a batch job" rights, or the Task Scheduler service is not running.
+
+**Resolution:**
+- Check the Task Scheduler service: `Get-Service Schedule`.
+- Validate task XML before import: open in a text editor and verify XML syntax.
+- Grant batch logon rights: Local Security Policy → User Rights Assignment → "Log on as a batch job".
+- For import failures, try creating the task interactively first to identify the specific error.
+- Check the task path exists: `Get-ScheduledTask -TaskPath <path>` (create parent folders if needed).
 
 ---
 
