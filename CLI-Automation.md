@@ -316,6 +316,55 @@ Console output shows a color-coded table with OK/DIFF indicators. JSON output in
 
 **Note:** `-Tier` is ignored for this action.
 
+### Export
+
+Added in v1.33.0. Runs health check, server inventory, security hardening audit, and performance snapshot in a single pass. Returns a unified JSON object with all four data sections.
+
+```powershell
+# Full server profile in one command
+.\RackStack.exe -Action Export -OutputFormat JSON -Silent > server01-export.json
+```
+
+This eliminates the need to run `-Action HealthCheck`, `-Action Inventory`, `-Action Harden`, and `-Action Snapshot` separately. The JSON output contains `Health`, `Inventory`, `Hardening` (with score and per-check details), and `Snapshot` sections.
+
+**Fleet export pipeline:**
+
+```powershell
+$servers = Get-Content "C:\servers.txt"
+foreach ($s in $servers) {
+    Invoke-Command -Computer $s {
+        C:\Tools\RackStack.exe -Action Export -OutputFormat JSON -Silent
+    } | Set-Content "C:\Reports\$s-export.json"
+}
+# Then aggregate all exports
+.\RackStack.exe -Action Aggregate -Config "C:\Reports" -OutputFormat JSON
+```
+
+**Note:** `-Tier` and `-Config` are ignored for this action.
+
+### Trend
+
+Added in v1.33.0. Analyzes performance snapshots from a single host over time. Reads a directory of snapshot JSON files, sorts by timestamp, and calculates resource usage trends.
+
+```powershell
+# Analyze snapshots collected over time
+.\RackStack.exe -Action Trend -Config "C:\metrics\SERVER01" -OutputFormat JSON
+```
+
+**Metrics analyzed:**
+
+| Metric | Values | Direction |
+|--------|--------|-----------|
+| CPU % | Avg, Min, Max, First, Last | Rising / Falling / Stable |
+| Memory % | Avg, Min, Max, First, Last | Rising / Falling / Stable |
+| Disk % (per drive) | Avg, Min, Max, First, Last | Rising / Falling / Stable |
+
+Direction is determined by comparing first and last values: change > 5% = Rising, < -5% = Falling, otherwise Stable. Console output color-codes rising metrics as warnings.
+
+Requires at least 2 snapshot files. Pair with `-Action Snapshot` scheduled via Windows Task Scheduler to build up trend data automatically.
+
+**Note:** `-Tier` is ignored for this action.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -336,7 +385,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`) ignore the `-Tier` parameter.
 
 ---
 
@@ -780,6 +829,54 @@ Each action type has its own aggregation keys. Reports from unknown action types
 ```
 
 For Snapshot comparisons, each difference item includes a `Delta` field showing the numeric difference (HostB - HostA). The `CompareType` field indicates which action type was being compared (Inventory, Snapshot, Harden, etc.).
+
+### Export JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.33.0",
+  "Action": "Export",
+  "Hostname": "SERVER01",
+  "Timestamp": "2026-03-13T17:00:00",
+  "Health": { "OverallHealth": "OK", "IssueCount": 0 },
+  "Inventory": { "OS": { "Caption": "..." }, "CPU": { "Cores": 24 }, "MemoryGB": 128 },
+  "Hardening": {
+    "Score": 72,
+    "Total": 18,
+    "Passed": 13,
+    "Failed": 3,
+    "Warnings": 1,
+    "Info": 1,
+    "Checks": [
+      { "Category": "Protocol", "Name": "SMBv1 Disabled", "Value": "True", "Status": "Pass" }
+    ]
+  },
+  "Snapshot": { "CPUPercent": 45.2, "MemoryUsedPercent": 63.4, "Disks": [...] }
+}
+```
+
+The Export action combines four data collection passes into a single JSON object. Each section (`Health`, `Inventory`, `Hardening`, `Snapshot`) matches the format of its standalone action.
+
+### Trend JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.33.0",
+  "Action": "Trend",
+  "Timestamp": "2026-03-13T17:30:00",
+  "Hostname": "SERVER01",
+  "TimeRange": { "Start": "2026-03-01T08:00:00", "End": "2026-03-13T14:30:00", "Snapshots": 24 },
+  "CPU": { "Avg": 45.2, "Min": 12.0, "Max": 88.5, "First": 30.0, "Last": 55.0, "Direction": "Rising" },
+  "Memory": { "Avg": 63.4, "Min": 55.0, "Max": 72.0, "First": 58.0, "Last": 68.0, "Direction": "Rising" },
+  "Disks": [
+    { "Drive": "C:", "Avg": 62.1, "Min": 60.0, "Max": 65.0, "First": 60.0, "Last": 65.0, "Direction": "Stable" }
+  ]
+}
+```
+
+Direction values: `Rising` (last - first > 5%), `Falling` (first - last > 5%), `Stable` (within 5%). Requires at least 2 snapshot files.
 
 ### Parsing JSON in PowerShell
 
