@@ -514,6 +514,50 @@ Summary includes total adapter count, up/down counts, and NIC error flag.
 
 **Note:** `-Tier` and `-Config` are ignored for this action.
 
+### ScheduledExport
+
+Creates, removes, or checks the status of a Windows Scheduled Task that runs the Export action on a recurring schedule. Uses `-Tier` for sub-commands: `Register`, `Unregister`, `Status` (default).
+
+```powershell
+# Register a daily export
+.\RackStack.exe -Action ScheduledExport -Tier Register -Config "C:\Exports,Daily"
+
+# Register with specific sections only
+.\RackStack.exe -Action ScheduledExport -Tier Register -Config "C:\Exports,Hourly,Health,Network,Services"
+
+# Check status
+.\RackStack.exe -Action ScheduledExport -OutputFormat JSON
+
+# Unregister
+.\RackStack.exe -Action ScheduledExport -Tier Unregister
+```
+
+**Config format for Register:** `<OutputDir>,<Frequency>[,Section1,Section2,...]`
+
+| Parameter | Description |
+|-----------|-------------|
+| OutputDir | Directory for export JSON files (created if missing) |
+| Frequency | `Hourly`, `Daily` (2:00 AM), or `Weekly` (Monday 2:00 AM) |
+| Sections | Optional comma-separated section names (same as Export `-Config`) |
+
+The task runs as SYSTEM with highest privileges. Daily and Weekly default to 2:00 AM. Hourly repeats every 60 minutes. Export files are rotated (last 30 kept).
+
+### ValidateConfig
+
+Pre-flight validation of a batch configuration JSON file without executing it. Parses the file, checks all field types and values, counts active steps, and reports errors and warnings.
+
+```powershell
+# Validate a batch config
+.\RackStack.exe -Action ValidateConfig -Config "C:\Configs\server01.json"
+
+# Validate with JSON output for automation
+.\RackStack.exe -Action ValidateConfig -Config "batch_config.json" -OutputFormat JSON
+```
+
+Validates: ConfigType, Hostname (RFC), IP addresses (IPv4), SubnetCIDR (1-32), boolean fields, power plan names, storage backend types, VirtualSwitchType, CustomVNICs array, DC promotion settings, iSCSIHostNumber range, UNC paths, and logical consistency (e.g., IP requires Gateway).
+
+Exit code `0` = valid (may have warnings), `1` = invalid (has errors) or bad JSON.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -534,7 +578,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`).
 
 ---
 
@@ -1236,6 +1280,58 @@ Queries System and Application logs for Level 1 (Critical) and Level 2 (Error) e
 ```
 
 Each adapter includes IPv4 addresses with CIDR prefix length, default gateway, DNS servers, VLAN ID (if configured), and NIC error counters.
+
+### ScheduledExport JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.39.0",
+  "Action": "ScheduledExport",
+  "SubAction": "Status",
+  "Timestamp": "2026-03-13T14:00:00",
+  "Hostname": "SERVER01",
+  "Status": {
+    "Registered": true,
+    "TaskName": "\\RackStack\\RackStack-ScheduledExport",
+    "State": "Ready",
+    "Description": "RackStack Scheduled Export (Daily) - Output: C:\\Exports",
+    "LastRun": "2026-03-13T02:00:05",
+    "LastResult": 0,
+    "NextRun": "2026-03-14T02:00:00"
+  }
+}
+```
+
+The `SubAction` field indicates which sub-command was executed (`Register`, `Unregister`, or `Status`). The Register response includes a `Config` object with OutputDir, Frequency, and Sections. The Unregister response includes a `Success` boolean.
+
+### ValidateConfig JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.39.0",
+  "Action": "ValidateConfig",
+  "Timestamp": "2026-03-13T14:00:00",
+  "Hostname": "SERVER01",
+  "File": "C:\\Configs\\server01.json",
+  "Valid": false,
+  "Errors": [
+    "IPAddress '999.1.1.1' is not a valid IPv4 address.",
+    "Gateway is set but IPAddress is missing. Both are required for network configuration."
+  ],
+  "Warnings": [
+    "Hostname is not set. Server will keep its current name."
+  ],
+  "Summary": {
+    "ConfigType": "VM",
+    "Hostname": "(not set)",
+    "ActiveSteps": 5
+  }
+}
+```
+
+`Valid` is `true` when no errors (warnings are OK), `false` when errors exist. `ActiveSteps` counts non-null, non-false settings that map to batch execution steps.
 
 ### Parsing JSON in PowerShell
 
