@@ -441,6 +441,63 @@ Reports current uptime with status classification (OK, Warning at 30+ days, Crit
 
 **Note:** `-Tier` and `-Config` are ignored for this action.
 
+### ServiceAudit
+
+Added in v1.37.0. Audits key Windows services against a configurable monitored service list. The service list comes from `defaults.json` `MonitoredServices` array, or uses a built-in fallback (Hyper-V, Cluster, iSCSI, WinRM, DNS, Windows Update, SMB, Event Log, Netlogon, AD DS, etc.).
+
+```powershell
+.\RackStack.exe -Action ServiceAudit -OutputFormat JSON -Silent
+```
+
+Reports each service's status (Running/Stopped), startup type (Auto/Manual/Disabled), and a health classification. Services that are set to **Automatic but not Running** are flagged as misconfigured.
+
+**Exit code behavior:** Returns exit code **1** if any automatic service is stopped. This makes `ServiceAudit` suitable for monitoring pipelines and alerting — a non-zero exit code signals an actionable issue.
+
+**Note:** `-Tier` is ignored. `-Config` is ignored (service list comes from defaults.json).
+
+### EventAudit
+
+Added in v1.37.0. Scans System and Application event logs for Critical (Level 1) and Error (Level 2) events within a configurable time window.
+
+```powershell
+# Default: last 24 hours
+.\RackStack.exe -Action EventAudit -OutputFormat JSON -Silent
+
+# Custom: last 48 hours
+.\RackStack.exe -Action EventAudit -Config 48 -OutputFormat JSON -Silent
+```
+
+Groups errors by source (ProviderName) for quick triage. The `-Config` parameter accepts a number of hours to look back (default: 24). Console output shows a summary with top error sources. JSON output includes full event details (time, log, level, event ID, source, message).
+
+**Note:** `-Tier` is ignored.
+
+### NetInfo
+
+Added in v1.37.0. Captures network adapter configuration in a single pass — much faster than a full Inventory scan when you only need network data.
+
+```powershell
+.\RackStack.exe -Action NetInfo -OutputFormat JSON -Silent
+```
+
+**Data collected per adapter:**
+
+| Field | Description |
+|-------|-------------|
+| Name | Adapter name (e.g., "Ethernet", "Management") |
+| Description | Interface description (e.g., "Intel X710") |
+| Status | Up / Down / Disconnected / Disabled |
+| MacAddress | Hardware address |
+| Speed | Link speed (e.g., "10 Gbps") |
+| IPv4 | Array of IPv4 addresses with prefix length |
+| Gateway | Default gateway |
+| DNS | DNS server addresses |
+| VlanID | VLAN tag (if configured) |
+| InErrors / OutErrors | NIC error counters |
+
+Summary includes total adapter count, up/down counts, and NIC error flag.
+
+**Note:** `-Tier` and `-Config` are ignored for this action.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -461,7 +518,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`) ignore the `-Tier` parameter.
 
 ---
 
@@ -1113,6 +1170,92 @@ Scans both 64-bit and 32-bit (Wow6432Node) registry hives. Entries are deduplica
 ```
 
 Status values: `OK` (< 30 days), `Warning` (30-59 days), `Critical` (60+ days). Events include up to 20 planned restarts (Event ID 1074) and 10 unexpected shutdowns (Event ID 6008).
+
+### ServiceAudit JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.37.0",
+  "Action": "ServiceAudit",
+  "Timestamp": "2026-03-13T19:30:00",
+  "Hostname": "SERVER01",
+  "Summary": {
+    "Total": 13,
+    "Running": 11,
+    "Stopped": 2,
+    "Misconfigured": 1
+  },
+  "Services": [
+    { "Name": "vmms", "DisplayName": "Hyper-V Virtual Machine Management", "Status": "Running", "StartType": "Auto", "Health": "OK" },
+    { "Name": "ClusSvc", "DisplayName": "Cluster Service", "Status": "Stopped", "StartType": "Auto", "Health": "FAIL" },
+    { "Name": "NTDS", "DisplayName": "Active Directory Domain Services", "Status": "Stopped", "StartType": "Disabled", "Health": "Disabled" }
+  ]
+}
+```
+
+Health values: `OK` (Running), `FAIL` (Stopped + Auto start type = misconfigured), `Stopped` (Stopped + Manual), `Disabled`. The process exits with code 1 if `Misconfigured > 0`.
+
+### EventAudit JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.37.0",
+  "Action": "EventAudit",
+  "Timestamp": "2026-03-13T19:30:00",
+  "Hostname": "SERVER01",
+  "TimeWindowHours": 24,
+  "Summary": {
+    "Critical": 0,
+    "Error": 12
+  },
+  "TopSources": [
+    { "Log": "System", "Source": "Schannel", "Count": 5 },
+    { "Log": "Application", "Source": "VSS", "Count": 3 }
+  ],
+  "Events": [
+    { "Time": "2026-03-13T18:45:00", "Log": "System", "Level": "Error", "EventId": 36887, "Source": "Schannel", "Message": "A fatal alert was received from the remote endpoint..." }
+  ]
+}
+```
+
+Queries System and Application logs for Level 1 (Critical) and Level 2 (Error) events. Up to 25 events per level per log. `TopSources` groups errors by ProviderName sorted by count.
+
+### NetInfo JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.37.0",
+  "Action": "NetInfo",
+  "Timestamp": "2026-03-13T19:30:00",
+  "Hostname": "SERVER01",
+  "Summary": {
+    "Total": 4,
+    "Up": 3,
+    "Down": 1,
+    "NICErrors": 0
+  },
+  "Adapters": [
+    {
+      "Name": "Management",
+      "Description": "Intel(R) Ethernet Converged Network Adapter X710",
+      "Status": "Up",
+      "MacAddress": "00-1A-2B-3C-4D-5E",
+      "Speed": "10 Gbps",
+      "IPv4": ["10.0.1.50/24"],
+      "Gateway": "10.0.1.1",
+      "DNS": ["10.0.1.10", "10.0.1.11"],
+      "VlanID": 100,
+      "InErrors": 0,
+      "OutErrors": 0
+    }
+  ]
+}
+```
+
+Each adapter includes IPv4 addresses with CIDR prefix length, default gateway, DNS servers, VLAN ID (if configured), and NIC error counters.
 
 ### Parsing JSON in PowerShell
 
