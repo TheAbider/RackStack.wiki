@@ -558,6 +558,74 @@ Validates: ConfigType, Hostname (RFC), IP addresses (IPv4), SubnetCIDR (1-32), b
 
 Exit code `0` = valid (may have warnings), `1` = invalid (has errors) or bad JSON.
 
+### Watch
+
+Threshold-based monitoring health gate. Runs configurable checks and exits with code 0 (all clear) or code 1 (any threshold breached). Designed for scheduled tasks, CI pipelines, and monitoring integrations.
+
+```powershell
+# Run with sensible defaults (CPU 90%, memory 90%, disk 95%, uptime 60 days, certs 7 days)
+.\RackStack.exe -Action Watch -OutputFormat JSON -Silent
+
+# Run with custom thresholds
+.\RackStack.exe -Action Watch -Config "C:\thresholds.json" -OutputFormat JSON
+```
+
+**Threshold config (thresholds.json):**
+```json
+{
+    "CPU": { "MaxPercent": 85 },
+    "Memory": { "MaxPercent": 80 },
+    "Disk": { "MaxUsedPercent": 90 },
+    "Uptime": { "MaxDays": 30 },
+    "Certificates": { "MinDaysToExpiry": 14 },
+    "Services": { "RequireRunning": ["WinRM", "vmms", "ClusSvc"] },
+    "Events": { "MaxCriticalCount": 0, "HoursBack": 12 }
+}
+```
+
+All sections are optional — omitted sections use defaults. Only include what you want to customize.
+
+| Check | Default Threshold | Description |
+|-------|-------------------|-------------|
+| CPU | 90% | Average CPU load across all processors |
+| Memory | 90% | Physical memory usage |
+| Disk | 95% per drive | Each fixed drive checked separately |
+| Uptime | 60 days | Days since last reboot |
+| Certificates | 7 days | Certs in My/WebHosting/RemoteDesktop stores |
+| Services | (none) | Specific services that must be running |
+| Events | 0 critical (24h) | Critical events in System + Application logs |
+
+### Query
+
+Search a directory of Export JSON files for hosts matching a query expression. Makes the export archive queryable without writing custom scripts.
+
+```powershell
+# Find hosts with port 3389 open
+.\RackStack.exe -Action Query -Config "C:\exports,ListeningPorts.LocalPort=3389" -OutputFormat JSON
+
+# Find hosts with SQL Server installed
+.\RackStack.exe -Action Query -Config "C:\exports,Software.Name~SQL"
+
+# Find hosts with hardening score below 60
+.\RackStack.exe -Action Query -Config "C:\exports,Hardening.Score<60"
+
+# Find hosts with expired certificates
+.\RackStack.exe -Action Query -Config "C:\exports,Certificates.Status=Expired"
+```
+
+**Config format:** `<directory>,<query expression>`
+
+**Query operators:**
+
+| Operator | Meaning | Example |
+|----------|---------|---------|
+| `=` | Equals | `Services.Health=FAIL` |
+| `~` | Contains | `Software.Name~Chrome` |
+| `>` | Greater than | `Uptime.Days>60` |
+| `<` | Less than | `Hardening.Score<70` |
+
+Works with any JSON files that have a `Hostname` field — Export, Inventory, Compliance, etc.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -578,7 +646,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`).
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`, `Watch`, `Query`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`).
 
 ---
 
@@ -1332,6 +1400,49 @@ The `SubAction` field indicates which sub-command was executed (`Register`, `Unr
 ```
 
 `Valid` is `true` when no errors (warnings are OK), `false` when errors exist. `ActiveSteps` counts non-null, non-false settings that map to batch execution steps.
+
+### Watch JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.40.0",
+  "Action": "Watch",
+  "Timestamp": "2026-03-13T14:00:00",
+  "Hostname": "SERVER01",
+  "Status": "ALERT",
+  "AlertCount": 2,
+  "OKCount": 5,
+  "Checks": [
+    { "Category": "CPU", "Check": "CPU usage", "Value": 42.1, "Threshold": 90, "Unit": "%", "Status": "OK" },
+    { "Category": "Disk", "Check": "C: usage", "Value": 97.2, "Threshold": 95, "Unit": "%", "Status": "ALERT" },
+    { "Category": "Certificates", "Check": "Certs expiring within 7 days", "Value": 1, "Threshold": 0, "Unit": "certs", "Status": "ALERT" }
+  ]
+}
+```
+
+`Status` is `OK` when all checks pass, `ALERT` when any threshold is breached. Exit code mirrors status: 0 for OK, 1 for ALERT.
+
+### Query JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.40.0",
+  "Action": "Query",
+  "Timestamp": "2026-03-13T14:00:00",
+  "Hostname": "SERVER01",
+  "Query": "ListeningPorts.LocalPort=3389",
+  "TotalReports": 50,
+  "MatchCount": 12,
+  "Matches": [
+    { "Hostname": "HV01", "Timestamp": "2026-03-13T02:00:00", "MatchedValue": "3389" },
+    { "Hostname": "HV02", "Timestamp": "2026-03-13T02:00:00", "MatchedValue": "3389" }
+  ]
+}
+```
+
+`TotalReports` is the number of valid JSON files scanned. `MatchCount` is how many matched the query. Each match includes the hostname and the specific value that matched.
 
 ### Parsing JSON in PowerShell
 
