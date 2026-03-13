@@ -696,6 +696,94 @@ Capture a full Export profile as a timestamped baseline file, or check the statu
 .\RackStack.exe -Action Diff -Config "C:\baselines\SERVER01_baseline_20260313_140000.json,C:\exports\current.json" -OutputFormat JSON
 ```
 
+### Alert
+
+Detect threshold breaches or configuration drift, then dispatch notifications via webhook (Slack, Teams, generic JSON POST), email (SMTP), or Windows Event Log.
+
+```powershell
+# Watch mode (default): detect threshold breaches, then notify
+.\RackStack.exe -Action Alert -Config "C:\alert-config.json" -OutputFormat JSON
+
+# Diff mode: detect config changes, then notify
+.\RackStack.exe -Action Alert -Config "C:\alert-config.json" -Tier Diff
+
+# Test mode: send test notification to all channels
+.\RackStack.exe -Action Alert -Config "C:\alert-config.json" -Tier Test
+```
+
+**Sub-commands** (via `-Tier`):
+
+| Sub-command | Description |
+|-------------|-------------|
+| `Watch` (default) | Run threshold checks, alert if any breach detected |
+| `Diff` | Run export diff (requires DiffPaths in config), alert on changes |
+| `Test` | Send a test notification to all enabled channels |
+
+**Alert config JSON:**
+
+```json
+{
+    "Channels": {
+        "Webhook": {
+            "Enabled": true,
+            "URL": "https://hooks.slack.com/services/...",
+            "BodyTemplate": "slack"
+        },
+        "Email": {
+            "Enabled": true,
+            "SmtpServer": "smtp.example.com",
+            "SmtpPort": 587,
+            "UseSsl": true,
+            "From": "rackstack@example.com",
+            "To": ["ops@example.com"]
+        },
+        "EventLog": {
+            "Enabled": true,
+            "LogName": "Application",
+            "Source": "RackStack"
+        }
+    },
+    "Thresholds": { "CPU": { "MaxPercent": 85 } },
+    "DiffPaths": { "Old": "C:\\baselines\\old.json", "New": "C:\\exports\\new.json" }
+}
+```
+
+**Webhook templates:** `payload` (raw JSON), `slack` (Slack message format), `teams` (Teams MessageCard).
+
+### FleetScan
+
+Execute any RackStack action across multiple remote servers via WinRM. Configurable parallelism, per-host timeout, and optional result persistence. Turns any single-server CLI action into a fleet-wide operation.
+
+```powershell
+# Run Watch across fleet
+.\RackStack.exe -Action FleetScan -Config "C:\fleet-config.json" -OutputFormat JSON
+
+# Run HealthCheck across fleet with results saved
+.\RackStack.exe -Action FleetScan -Config "C:\fleet-healthcheck.json" -OutputFormat JSON -Silent
+```
+
+**Fleet config JSON:**
+
+```json
+{
+    "Targets": ["SERVER01", "SERVER02", "SERVER03"],
+    "Action": "Watch",
+    "ActionConfig": "C:\\thresholds.json",
+    "Parallel": 5,
+    "TimeoutSeconds": 300,
+    "OutputDir": "C:\\fleet-results"
+}
+```
+
+**Targets** can be:
+- An inline JSON array of hostnames
+- A path to a `.txt` file (one hostname per line, `#` comments allowed)
+- A path to a `.json` file (JSON array of hostnames)
+
+**Requirements:** WinRM must be enabled on target servers. RackStack must be installed on each target (use `Install-RackStack.ps1` for bootstrap deployment).
+
+**Result persistence:** When `OutputDir` is specified, individual per-host JSON results are saved along with a fleet summary file. These files are compatible with Query, Aggregate, and Diff actions.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -716,7 +804,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`, `Watch`, `Query`, `Diff`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`). `Baseline` uses `-Tier` for sub-commands (`Save`, `Status`).
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`, `Watch`, `Query`, `Diff`, `FleetScan`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`). `Baseline` uses `-Tier` for sub-commands (`Save`, `Status`). `Alert` uses `-Tier` for sub-commands (`Watch`, `Diff`, `Test`).
 
 ---
 
@@ -1580,6 +1668,53 @@ The `SubAction` field indicates which sub-command was executed (`Register`, `Unr
 ```
 
 `HasBaseline` is `true` when a baseline file exists for the current hostname, `false` otherwise. `Path` is `null` when no baseline exists.
+
+### Alert JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.42.0",
+  "Action": "Alert",
+  "Mode": "Watch",
+  "Timestamp": "2026-03-13T18:00:00",
+  "Hostname": "SERVER01",
+  "Triggered": true,
+  "AlertCount": 2,
+  "ChannelResults": [
+    { "Channel": "Webhook", "Success": true, "Error": null },
+    { "Channel": "Email", "Success": true, "Error": null },
+    { "Channel": "EventLog", "Success": false, "Error": "Access denied" }
+  ]
+}
+```
+
+`Triggered` is `true` when alerts were detected and notifications dispatched. `Mode` is the detection mode used (`Watch`, `Diff`, or `Test`). `ChannelResults` shows per-channel delivery status. Exit code 1 if any channel delivery failed.
+
+### FleetScan JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.42.0",
+  "Action": "FleetScan",
+  "Timestamp": "2026-03-13T18:00:00",
+  "Hostname": "ORCHESTRATOR01",
+  "TargetAction": "Watch",
+  "TotalTargets": 3,
+  "Succeeded": 2,
+  "Failed": 1,
+  "TimedOut": 0,
+  "Results": [
+    { "Hostname": "SERVER01", "Status": "Success", "ExitCode": 0, "Duration": 12.3, "Error": null, "Result": { ... } },
+    { "Hostname": "SERVER02", "Status": "Success", "ExitCode": 0, "Duration": 8.1, "Error": null, "Result": { ... } },
+    { "Hostname": "SERVER03", "Status": "Failed", "ExitCode": 99, "Duration": 5.2, "Error": "WinRM connection refused", "Result": null }
+  ],
+  "OutputPath": "C:\\fleet-results\\fleet_Watch_20260313_180000.json"
+}
+```
+
+`TargetAction` is the action that was run on each target. `Results` contains per-host status, exit code, duration, and the parsed JSON result from each target. `OutputPath` is present when `OutputDir` was configured. Exit code 1 if any target failed or timed out.
 
 ### Parsing JSON in PowerShell
 
