@@ -37,6 +37,8 @@ For pre-configuration, download `defaults.example.json`, rename to `defaults.jso
 - **[Agent Management](Agent-Management)** -- Multi-agent installer support, status monitoring, batch install
 - **[Server Role Templates](Server-Role-Templates)** -- 10 built-in role templates plus custom templates
 - **[AD DS Promotion](AD-DS-Promotion)** -- Domain Controller promotion wizards (New Forest, Additional DC, RODC)
+- **[CLI & Automation](CLI-Automation)** -- Headless mode, one-liner deployment, Ansible/RMM integration, exit codes
+- **[System Debloat](System-Debloat)** -- Remove bloatware, disable telemetry, optimize services (Light/Standard/Aggressive profiles)
 
 ### Runbooks
 - **[VM Deployment](Runbook-VM-Deployment)** -- Multi-VM queue-based deployment workflow
@@ -45,6 +47,7 @@ For pre-configuration, download `defaults.example.json`, rename to `defaults.jso
 
 ### Troubleshooting
 - **[Troubleshooting Guide](Troubleshooting)** -- VM deployment, iSCSI/SAN, MPIO, storage backends, cluster, role templates, AD DS, Hyper-V Replica, network diagnostics
+- **[Error Codes](Error-Codes)** -- Structured RS-XXXX error codes with cause and resolution
 
 ---
 

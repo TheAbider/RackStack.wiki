@@ -26,6 +26,8 @@
 - [Agent Management](Agent-Management)
 - [Server Role Templates](Server-Role-Templates)
 - [AD DS Promotion](AD-DS-Promotion)
+- [CLI & Automation](CLI-Automation)
+- [System Debloat](System-Debloat)
 
 **Runbooks**
 - [VM Deployment](Runbook-VM-Deployment)
