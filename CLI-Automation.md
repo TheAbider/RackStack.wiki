@@ -318,14 +318,27 @@ Console output shows a color-coded table with OK/DIFF indicators. JSON output in
 
 ### Export
 
-Added in v1.33.0. Runs health check, server inventory, security hardening audit, and performance snapshot in a single pass. Returns a unified JSON object with all four data sections.
+Added in v1.33.0, enhanced in v1.36.0. Captures a comprehensive 8-section server profile in a single pass.
 
 ```powershell
-# Full server profile in one command
+# Complete server profile in one command
 .\RackStack.exe -Action Export -OutputFormat JSON -Silent > server01-export.json
 ```
 
-This eliminates the need to run `-Action HealthCheck`, `-Action Inventory`, `-Action Harden`, and `-Action Snapshot` separately. The JSON output contains `Health`, `Inventory`, `Hardening` (with score and per-check details), and `Snapshot` sections.
+**Sections collected (8 steps):**
+
+| Step | Section | Data |
+|------|---------|------|
+| 1 | Health | System health check (same as `-Action HealthCheck`) |
+| 2 | Inventory | Hardware, OS, roles, volumes (same as `-Action Inventory`) |
+| 3 | Hardening | CIS-lite security posture score + per-check details (same as `-Action Harden`) |
+| 4 | Snapshot | Real-time CPU, memory, disk performance counters (same as `-Action Snapshot`) |
+| 5 | Certificates | Expiry audit across 5 stores: Personal, Root CA, Intermediate CA, Web Hosting, Remote Desktop. Categorized as Expired/Critical/Warning/Expiring/Valid |
+| 6 | ListeningPorts | TCP listeners with process names and well-known service labels |
+| 7 | Software | Installed software from 64-bit and 32-bit registry hives, deduplicated |
+| 8 | Uptime | CIM uptime with status (OK/Warning/Critical) + reboot history (planned and unexpected) |
+
+This eliminates the need to run 8 separate CLI actions. The JSON output is a single object with all sections as top-level keys.
 
 **Fleet export pipeline:**
 
@@ -898,7 +911,7 @@ For Snapshot comparisons, each difference item includes a `Delta` field showing 
 ```json
 {
   "Tool": "RackStack",
-  "Version": "1.33.0",
+  "Version": "1.36.0",
   "Action": "Export",
   "Hostname": "SERVER01",
   "Timestamp": "2026-03-13T17:00:00",
@@ -915,11 +928,45 @@ For Snapshot comparisons, each difference item includes a `Delta` field showing 
       { "Category": "Protocol", "Name": "SMBv1 Disabled", "Value": "True", "Status": "Pass" }
     ]
   },
-  "Snapshot": { "CPUPercent": 45.2, "MemoryUsedPercent": 63.4, "Disks": [...] }
+  "Snapshot": { "CPUPercent": 45.2, "MemoryUsedPercent": 63.4, "Disks": [...] },
+  "Certificates": {
+    "Total": 42,
+    "Expired": 1,
+    "Critical": 0,
+    "Items": [
+      { "Store": "Personal (My)", "Subject": "CN=server01.contoso.local", "Expires": "2026-01-15", "DaysLeft": -57, "Status": "Expired" }
+    ]
+  },
+  "ListeningPorts": {
+    "Count": 18,
+    "Ports": [
+      { "Port": 3389, "Address": "0.0.0.0", "Process": "svchost", "Service": "RDP" },
+      { "Port": 445, "Address": "0.0.0.0", "Process": "System", "Service": "SMB" }
+    ]
+  },
+  "Software": {
+    "Count": 35,
+    "Items": [
+      { "Name": "Microsoft Visual C++ 2019", "Version": "14.28.29913", "Publisher": "Microsoft" }
+    ]
+  },
+  "Uptime": {
+    "LastBoot": "2026-03-01T08:15:00",
+    "Days": 12.36,
+    "Display": "12d 8h 45m",
+    "Status": "OK",
+    "Reboots": {
+      "Total": 3,
+      "Unexpected": 0,
+      "Events": [
+        { "Time": "2026-03-01T08:14:30", "Type": "Planned", "Reason": "The process C:\\Windows\\system32\\..." }
+      ]
+    }
+  }
 }
 ```
 
-The Export action combines four data collection passes into a single JSON object. Each section (`Health`, `Inventory`, `Hardening`, `Snapshot`) matches the format of its standalone action.
+The Export action combines eight data collection passes into a single JSON object. The first four sections (`Health`, `Inventory`, `Hardening`, `Snapshot`) match their standalone action formats. The additional four sections (`Certificates`, `ListeningPorts`, `Software`, `Uptime`) match the formats of their respective standalone actions (`CertCheck`, `ListeningPorts`, `SoftwareList`, `Uptime`).
 
 ### Trend JSON
 
