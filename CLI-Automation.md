@@ -626,6 +626,76 @@ Search a directory of Export JSON files for hosts matching a query expression. M
 
 Works with any JSON files that have a `Hostname` field — Export, Inventory, Compliance, etc.
 
+### Diff
+
+Deep-diff two Export JSON profiles from the same host at different times. Detects changes across 8 sections: Software, ListeningPorts, Services, Certificates, Network, Hardening score, Health status, and Uptime (reboots). Exits code 1 when changes are detected, making it a CI/pipeline drift gate.
+
+```powershell
+# Compare two export snapshots
+.\RackStack.exe -Action Diff -Config "C:\exports\SERVER01_20260301.json,C:\exports\SERVER01_20260313.json"
+
+# JSON output for automation
+.\RackStack.exe -Action Diff -Config "baseline.json,current.json" -OutputFormat JSON
+
+# CI drift gate: exit 1 if anything changed
+.\RackStack.exe -Action Diff -Config "old.json,new.json" -Silent
+if ($LASTEXITCODE -ne 0) { Write-Host "Drift detected!" }
+```
+
+**Config format:** `<old_export.json>,<new_export.json>` — two comma-separated file paths.
+
+**What gets diffed:**
+
+| Section | Key Field | Compares |
+|---------|-----------|----------|
+| Software | Name | Version changes, additions, removals |
+| ListeningPorts | LocalPort | New/closed ports, process/bind changes |
+| Services | Name | Status, StartType, Health changes |
+| Certificates | Thumbprint | Status, DaysRemaining changes |
+| Network | Name | Status, IPv4, Gateway, DNS, Speed changes |
+| Hardening | — | Score delta (numeric) |
+| Health | — | Overall health status change |
+| Uptime | — | Reboot detection (uptime decreased) |
+
+Pairs with **Baseline** for known-good-state tracking: capture a baseline, then Diff against later exports to detect drift.
+
+### Baseline
+
+Capture a full Export profile as a timestamped baseline file, or check the status of existing baselines. Baselines include all 11 Export sections (Health, Inventory, Hardening, Snapshot, Certificates, ListeningPorts, Software, Uptime, Services, Events, Network) plus baseline metadata.
+
+```powershell
+# Save a baseline (default sub-command)
+.\RackStack.exe -Action Baseline -Config "C:\baselines" -Silent
+
+# Check latest baseline status
+.\RackStack.exe -Action Baseline -Config "C:\baselines" -Tier Status -OutputFormat JSON
+
+# Save + JSON output
+.\RackStack.exe -Action Baseline -Config "C:\baselines" -OutputFormat JSON -Silent
+```
+
+**Sub-commands** (via `-Tier`):
+
+| Sub-command | Description |
+|-------------|-------------|
+| `Save` (default) | Runs all 11 Export sections, saves as `HOSTNAME_baseline_YYYYMMDD_HHmmss.json` |
+| `Status` | Shows the latest baseline file for the current host |
+
+**Config:** optional directory path for baseline storage. Defaults to `C:\Temp\RackStack\baselines`.
+
+**Workflow — baseline + diff drift detection:**
+
+```powershell
+# 1. Capture known-good baseline after setup
+.\RackStack.exe -Action Baseline -Config "C:\baselines" -Silent
+
+# 2. Later: take a new export
+.\RackStack.exe -Action Export -Config "C:\exports\current.json" -Silent
+
+# 3. Diff against baseline
+.\RackStack.exe -Action Diff -Config "C:\baselines\SERVER01_baseline_20260313_140000.json,C:\exports\current.json" -OutputFormat JSON
+```
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -646,7 +716,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`, `Watch`, `Query`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`).
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`, `Watch`, `Query`, `Diff`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`). `Baseline` uses `-Tier` for sub-commands (`Save`, `Status`).
 
 ---
 
@@ -1443,6 +1513,73 @@ The `SubAction` field indicates which sub-command was executed (`Register`, `Unr
 ```
 
 `TotalReports` is the number of valid JSON files scanned. `MatchCount` is how many matched the query. Each match includes the hostname and the specific value that matched.
+
+### Diff JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.41.0",
+  "Action": "Diff",
+  "Timestamp": "2026-03-13T16:00:00",
+  "Hostname": "SERVER01",
+  "TimestampOld": "2026-03-01T02:00:00",
+  "TimestampNew": "2026-03-13T02:00:00",
+  "TotalChanges": 5,
+  "ChangedSections": ["Software", "ListeningPorts", "Hardening"],
+  "Changes": {
+    "Software": {
+      "Added": [{ "Name": "7-Zip 24.09" }],
+      "Removed": [{ "Name": "7-Zip 23.01" }],
+      "Changed": [{ "Name": "Chrome", "Version": { "Old": "122.0", "New": "123.0" } }]
+    },
+    "ListeningPorts": {
+      "Added": [{ "LocalPort": "8443" }],
+      "Removed": [],
+      "Changed": []
+    },
+    "Hardening": {
+      "ScoreOld": 72,
+      "ScoreNew": 78,
+      "ScoreDelta": 6
+    }
+  }
+}
+```
+
+`TotalChanges` is the sum of all individual changes across all sections. `ChangedSections` lists only sections with differences. Array-based sections (Software, ListeningPorts, Services, Certificates, Network) have `Added`, `Removed`, and `Changed` arrays. Scalar sections (Hardening, Health, Uptime) have section-specific fields.
+
+### Baseline JSON (Save)
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.41.0",
+  "Action": "Baseline",
+  "SubAction": "Save",
+  "Timestamp": "2026-03-13T16:00:00",
+  "Hostname": "SERVER01",
+  "Path": "C:\\baselines\\SERVER01_baseline_20260313_160000.json",
+  "Sections": ["Health", "Inventory", "Hardening", "Snapshot", "Certificates", "ListeningPorts", "Software", "Uptime", "Services", "Events", "Network"]
+}
+```
+
+### Baseline JSON (Status)
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.41.0",
+  "Action": "Baseline",
+  "SubAction": "Status",
+  "Timestamp": "2026-03-13T16:00:00",
+  "Hostname": "SERVER01",
+  "HasBaseline": true,
+  "Path": "C:\\baselines\\SERVER01_baseline_20260313_140000.json"
+}
+```
+
+`HasBaseline` is `true` when a baseline file exists for the current hostname, `false` otherwise. `Path` is `null` when no baseline exists.
 
 ### Parsing JSON in PowerShell
 
