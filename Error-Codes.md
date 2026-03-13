@@ -271,6 +271,30 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Enable the firewall rule: `Enable-NetFirewallRule -DisplayGroup 'Remote Desktop'`.
 - Start the service: `Set-Service TermService -StartupType Automatic; Start-Service TermService`.
 
+### RS-2013
+
+**Network diagnostic port test failed**
+
+**Cause:** A TCP port connectivity test failed during network diagnostics. The target host may be unreachable, the port may be filtered by a firewall, or the socket connection timed out.
+
+**Resolution:**
+- Verify basic connectivity: `Test-Connection <host>`.
+- Test the port manually: `Test-NetConnection -ComputerName <host> -Port <port>`.
+- Check firewall rules on both source and destination.
+- Increase the timeout if the target is on a high-latency link.
+
+### RS-2014
+
+**Network trace route failed**
+
+**Cause:** A traceroute operation failed during network diagnostics. The target may be unreachable, ICMP may be blocked, or the network path has too many hops.
+
+**Resolution:**
+- Run traceroute manually: `tracert <host>`.
+- Check if ICMP is allowed through firewalls along the path.
+- Try `Test-Connection -Traceroute <host>` (PowerShell 6+).
+- If internal, check routing tables and gateway configuration.
+
 ---
 
 ## Security (RS-3xxx)
@@ -358,6 +382,18 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Check if the path exists before adding: `Test-Path <path>`.
 - Add exclusion manually: `Add-MpPreference -ExclusionPath '<path>'`.
 - If a third-party AV is installed, Defender exclusions may not apply.
+
+### RS-3008
+
+**BitLocker recovery key backup failed**
+
+**Cause:** The BitLocker recovery key could not be saved to Active Directory or exported to a file. The server may not be domain-joined, AD backup may not be configured in Group Policy, or the target file path is not writable.
+
+**Resolution:**
+- Save manually to file: `(Get-BitLockerVolume -MountPoint C:).KeyProtector | Where-Object { $_.KeyProtectorType -eq 'RecoveryPassword' } | Select-Object -ExpandProperty RecoveryPassword`.
+- Back up to AD: `Backup-BitLockerKeyProtector -MountPoint C: -KeyProtectorId <id>`.
+- Ensure the server is domain-joined if using AD backup.
+- Check write permissions on the target export path.
 
 ---
 
@@ -460,6 +496,18 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - For drain failures, check if VMs have anti-affinity rules or cannot migrate: `Get-ClusterGroup | Where-Object OwnerNode -eq <node>`.
 - For eviction, ensure the node is drained first: `Suspend-ClusterNode -Name <node> -Drain`.
 
+### RS-4009
+
+**Cluster dashboard query failed**
+
+**Cause:** The cluster dashboard could not retrieve cluster status information. The Failover Clustering feature may not be installed, the cluster service is stopped, or the server is not a member of a cluster.
+
+**Resolution:**
+- Check if server is clustered: `Get-Cluster -ErrorAction SilentlyContinue`.
+- Verify the cluster service: `Get-Service ClusSvc`.
+- If not clustered, the cluster dashboard is not applicable.
+- If clustered, check cluster health: `Get-ClusterNode | Select-Object Name, State`.
+
 ---
 
 ## VM Pipeline (RS-5xxx)
@@ -559,6 +607,30 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Verify the replica server is reachable: `Test-NetConnection -ComputerName <replica-server> -Port 80`.
 - Resume replication if paused: `Resume-VMReplication -VMName <vm>`.
 - For test failover failures, ensure the test network is configured on the replica server.
+
+### RS-5009
+
+**VHD mount or creation failed**
+
+**Cause:** A VHD/VHDX file could not be mounted or created. The file may be corrupted, already mounted by another process, the target path may not exist, or there may be insufficient disk space for the requested size.
+
+**Resolution:**
+- Check if the VHD is already mounted: `Get-VHD -Path <path> -ErrorAction SilentlyContinue`.
+- Verify the target folder exists and has sufficient space.
+- If corrupted, try `Optimize-VHD -Path <path> -Mode Full`.
+- Dismount any orphaned mounts: `Dismount-VHD -Path <path>`.
+
+### RS-5010
+
+**Offline VHD registry hive operation failed**
+
+**Cause:** A registry hive could not be loaded from or unloaded to a mounted VHD during offline customization. The hive file may be locked by another process, the VHD may not be properly mounted, or a previous operation left the hive in a locked state.
+
+**Resolution:**
+- Check for orphaned hive loads: `reg query HKLM\OFFLINE_SYSTEM` (if it exists, the hive is still loaded).
+- Unload manually: `reg unload HKLM\OFFLINE_SYSTEM`.
+- If the VHD is still mounted, dismount it: `Dismount-VHD -Path <path>`.
+- Ensure no other processes are accessing the VHD (check Disk Management).
 
 ---
 
@@ -660,6 +732,42 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - For shadow copy deletion: `vssadmin delete shadows /for=C: /oldest`.
 - Run `sfc /scannow` if the component store is corrupted.
 
+### RS-6009
+
+**Storage backend detection failed**
+
+**Cause:** Automatic storage backend detection (S2D, FC, iSCSI, SMB3, NVMeoF, Local) failed. The required PowerShell modules may not be installed, the storage service may be unavailable, or the server does not have any storage backends configured.
+
+**Resolution:**
+- Check available storage: `Get-Disk | Select-Object Number, FriendlyName, BusType, Size`.
+- For S2D: verify Failover Clustering and Storage Spaces Direct are enabled.
+- For FC: check HBA drivers and `Get-InitiatorPort`.
+- Override automatic detection in `defaults.json`: set `StorageBackendType` to `iSCSI`, `FC`, `S2D`, `SMB3`, `NVMeoF`, or `Local`.
+
+### RS-6010
+
+**Disk rescan operation failed**
+
+**Cause:** A disk rescan (typically triggered during FC or iSCSI storage operations) could not complete. The storage controller driver may be unresponsive, the FC HBA may have lost connectivity, or the storage subsystem service is in a degraded state.
+
+**Resolution:**
+- Rescan manually: `Update-HostStorageCache` or `Get-Disk | Update-Disk`.
+- Check storage connectivity (FC link state, iSCSI sessions).
+- Restart the storage subsystem if needed: `Restart-Service ShellHWDetection`.
+- Open Disk Management (`diskmgmt.msc`) and use Action > Rescan Disks.
+
+### RS-6011
+
+**Volume format operation failed**
+
+**Cause:** A volume could not be formatted with the requested file system (NTFS, ReFS). The partition may be in use, the disk may be read-only, or there is insufficient space for the file system metadata.
+
+**Resolution:**
+- Check if the volume is in use: close any open Explorer windows or processes accessing the drive.
+- Verify disk is not read-only: `Get-Disk <number> | Select-Object IsReadOnly`.
+- Clear read-only: `Set-Disk <number> -IsReadOnly $false`.
+- Format manually: `Format-Volume -DriveLetter <letter> -FileSystem NTFS -Confirm:$false`.
+
 ---
 
 ## Configuration / Export (RS-7xxx)
@@ -736,6 +844,18 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Grant batch logon rights: Local Security Policy → User Rights Assignment → "Log on as a batch job".
 - For import failures, try creating the task interactively first to identify the specific error.
 - Check the task path exists: `Get-ScheduledTask -TaskPath <path>` (create parent folders if needed).
+
+### RS-7007
+
+**Active Directory prerequisite check failed**
+
+**Cause:** An Active Directory operation (DC promotion, replication monitoring, AD module loading) could not proceed because prerequisites were not met. The RSAT AD tools may not be installed, the server may not be domain-joined, or DNS is not configured correctly for AD operations.
+
+**Resolution:**
+- Install AD management tools: `Install-WindowsFeature RSAT-AD-Tools, RSAT-DNS-Server`.
+- Verify domain membership: `(Get-CimInstance Win32_ComputerSystem).PartOfDomain`.
+- Check DNS configuration points to a domain controller: `Resolve-DnsName <domain>`.
+- For DC promotion, ensure a static IP is configured (not DHCP).
 
 ---
 
