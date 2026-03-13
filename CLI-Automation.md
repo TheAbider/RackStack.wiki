@@ -187,6 +187,41 @@ $reports | Select-Object @{N='Host';E={$_.Hostname}},
     @{N='Issues';E={$_.Health.Issues}} | Format-Table
 ```
 
+### Harden
+
+Runs a CIS-lite security hardening audit, checking protocol security, account security, network configuration, remote access, system security, audit/logging settings, endpoint protection, and unnecessary services. Returns a pass/fail/warn score for each check and an overall hardening percentage.
+
+**Basic security audit:**
+
+```powershell
+.\RackStack.exe -Action Harden -OutputFormat JSON -Silent
+```
+
+Checks include:
+- **Protocol**: SMBv1 disabled, NTLMv1 disabled, TLS 1.0/1.1 disabled
+- **Account**: Guest account disabled, built-in Administrator status
+- **Network**: Windows Firewall (all profiles), admin shares, WinRM encryption
+- **Remote Access**: RDP Network Level Authentication (NLA)
+- **System**: UAC enabled, screen lock timeout configured
+- **Audit**: PowerShell script block logging, command line process auditing
+- **Endpoint**: Defender real-time protection, BitLocker (C:), Windows Update service
+- **Services**: Remote Registry, Fax, Telephony (flagged if running)
+
+**Fleet security posture monitoring:**
+
+```powershell
+$servers = @("SERVER01", "SERVER02", "SERVER03")
+$audits = Invoke-Command -ComputerName $servers -ScriptBlock {
+    C:\Temp\RackStack\RackStack.exe -Action Harden -OutputFormat JSON -Silent | ConvertFrom-Json
+}
+$audits | Select-Object @{N='Host';E={$_.Hostname}},
+    @{N='Score';E={"$($_.Score)%"}},
+    @{N='Passed';E={$_.Summary.Passed}},
+    @{N='Failed';E={$_.Summary.Failed}} | Format-Table
+```
+
+**Note:** `-Tier` is ignored for this action. The audit always runs all checks.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -207,7 +242,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`) ignore the `-Tier` parameter.
 
 ---
 
@@ -528,6 +563,39 @@ The `Baseline` field contains the full captured state (same structure as a saved
 ```
 
 The `Readiness.Score` field is a percentage (0-100). The `Drift` section is only present when `-Config` is provided. Each readiness check has a `Status` of `OK`, `Warn`, or `Fail`.
+
+### Harden JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.30.0",
+  "Action": "Harden",
+  "Hostname": "SERVER01",
+  "Timestamp": "2026-03-13T14:30:00",
+  "Score": 72,
+  "Summary": {
+    "Total": 18,
+    "Passed": 13,
+    "Failed": 3,
+    "Warnings": 1,
+    "Info": 1
+  },
+  "Checks": [
+    { "Category": "Protocol", "Name": "SMBv1", "Value": "Disabled", "Status": "Pass" },
+    { "Category": "Protocol", "Name": "NTLMv1", "Value": "Allowed (Level 2)", "Status": "Fail" },
+    { "Category": "Protocol", "Name": "TLS 1.0", "Value": "Disabled", "Status": "Pass" },
+    { "Category": "Account", "Name": "Guest Account", "Value": "Disabled", "Status": "Pass" },
+    { "Category": "Network", "Name": "Windows Firewall", "Value": "All profiles enabled", "Status": "Pass" },
+    { "Category": "Network", "Name": "Admin Shares", "Value": "Enabled (default)", "Status": "Info" },
+    { "Category": "Audit", "Name": "Script Block Logging", "Value": "Not configured", "Status": "Fail" },
+    { "Category": "Endpoint", "Name": "Antivirus Real-Time", "Value": "Enabled", "Status": "Pass" },
+    { "Category": "Services", "Name": "Remote Registry", "Value": "Stopped", "Status": "Pass" }
+  ]
+}
+```
+
+The `Score` field is a percentage (0-100) representing the ratio of passed checks to total checks. Each check has a `Status` of `Pass`, `Fail`, `Warn`, or `Info`. The `Summary` object provides aggregate counts. `-Tier` is ignored for this action.
 
 ### Parsing JSON in PowerShell
 
