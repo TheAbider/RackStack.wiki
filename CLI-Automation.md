@@ -137,6 +137,25 @@ $drifted | Select-Object Hostname, DriftCount, @{N='Drifts';E={
 }} | Format-Table
 ```
 
+### Snapshot
+
+Captures a point-in-time performance snapshot (CPU load, memory usage, disk space per volume, network adapter statistics) and saves it to the metrics directory. Designed for scheduled collection to build trend data over time.
+
+```powershell
+.\RackStack.exe -Action Snapshot -Silent
+```
+
+Snapshots are saved as JSON files in `%USERPROFILE%\.rackstackconfig\metrics\` and feed into the HTML Trend Report (Operations menu), which generates visual CPU/memory/disk charts with "days until full" estimates.
+
+**Scheduled collection** -- set up a Windows Scheduled Task to collect snapshots every 4 hours:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute "C:\Temp\RackStack\RackStack.exe" -Argument "-Action Snapshot -Silent"
+$trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Hours 4)
+$principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName "RackStack Metrics" -Action $action -Trigger $trigger -Principal $principal -Description "Collect performance snapshots for trend analysis"
+```
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -157,7 +176,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`) ignore the `-Tier` parameter.
 
 ---
 
@@ -414,6 +433,32 @@ The `Status` field is `Clean` when all checks match, or `Drifted` when any setti
 ```
 
 The `Baseline` field contains the full captured state (same structure as a saved baseline file). `SavedTo` is the path where the baseline was written.
+
+### Snapshot JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.28.0",
+  "Action": "Snapshot",
+  "Snapshot": {
+    "Hostname": "SERVER01",
+    "Timestamp": "2026-03-13T14:30:00",
+    "CPUPercent": 12.4,
+    "MemoryTotalMB": 65536,
+    "MemoryFreeMB": 26214,
+    "MemoryUsedPercent": 60.0,
+    "Disks": [
+      { "Drive": "C:", "TotalGB": 237.0, "FreeGB": 82.4, "UsedPercent": 65.2 },
+      { "Drive": "D:", "TotalGB": 931.5, "FreeGB": 45.1, "UsedPercent": 95.2 }
+    ],
+    "Network": [
+      { "Name": "Management", "BytesSent": 1234567890, "BytesReceived": 9876543210, "InErrors": 0, "OutErrors": 0 }
+    ]
+  },
+  "SavedTo": "C:\\Users\\admin\\.rackstackconfig\\metrics\\SERVER01_20260313_143000.json"
+}
+```
 
 ### Parsing JSON in PowerShell
 
