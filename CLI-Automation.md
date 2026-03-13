@@ -784,6 +784,60 @@ Execute any RackStack action across multiple remote servers via WinRM. Configura
 
 **Result persistence:** When `OutputDir` is specified, individual per-host JSON results are saved along with a fleet summary file. These files are compatible with Query, Aggregate, and Diff actions.
 
+### PatchStatus
+
+Reports patch currency by querying installed hotfixes and Windows Update history. Classifies patch state and detects pending reboots. Exits code 1 when patch currency is Critical (60+ days) or a reboot is pending.
+
+```powershell
+# Basic patch check
+.\RackStack.exe -Action PatchStatus -OutputFormat JSON -Silent
+
+# Show last 25 updates instead of default 15
+.\RackStack.exe -Action PatchStatus -Config 25 -OutputFormat JSON
+
+# Fleet-wide patch audit
+.\RackStack.exe -Action FleetScan -Config "fleet-patchstatus.json" -OutputFormat JSON
+```
+
+**Config:** Optional integer — maximum number of recent updates to return (default: 15).
+
+**Patch currency classification:**
+
+| Classification | Days Since Last Patch | Exit Code |
+|---------------|----------------------|-----------|
+| OK | 0-30 | 0 |
+| Warning | 31-60 | 0 |
+| Critical | 61+ | 1 |
+
+Also checks: pending reboot (registry keys), Windows Update service status (running/stopped/startup type).
+
+### UserAudit
+
+Audits all local user accounts for security hygiene. Detects stale accounts, old/expired passwords, never-logged-in users, and Administrators group membership. Exits code 1 when any issues are detected.
+
+```powershell
+# Default thresholds (365 day password age, 90 day stale login)
+.\RackStack.exe -Action UserAudit -OutputFormat JSON -Silent
+
+# Custom thresholds: 180 day password age, 60 day stale login
+.\RackStack.exe -Action UserAudit -Config "180,60" -OutputFormat JSON
+
+# Fleet-wide user audit
+.\RackStack.exe -Action FleetScan -Config "fleet-useraudit.json" -OutputFormat JSON
+```
+
+**Config:** Optional `passwordAgeDays,staleLoginDays` thresholds (default: `365,90`).
+
+**Issue flags:**
+
+| Flag | Meaning |
+|------|---------|
+| `OLD PWD` | Password age exceeds threshold (default 365 days) |
+| `AGING` | Password age > 90 days but under threshold |
+| `EXPIRED` | Password has expired |
+| `STALE` | Enabled account, no login in threshold period (default 90 days) |
+| `NO LOGIN` | Enabled account that has never logged in |
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -804,7 +858,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`, `Watch`, `Query`, `Diff`, `FleetScan`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`). `Baseline` uses `-Tier` for sub-commands (`Save`, `Status`). `Alert` uses `-Tier` for sub-commands (`Watch`, `Diff`, `Test`).
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`, `ServiceAudit`, `EventAudit`, `NetInfo`, `ValidateConfig`, `Watch`, `Query`, `Diff`, `FleetScan`, `PatchStatus`, `UserAudit`) ignore the `-Tier` parameter. `ScheduledExport` uses `-Tier` for sub-commands (`Register`, `Unregister`, `Status`). `Baseline` uses `-Tier` for sub-commands (`Save`, `Status`). `Alert` uses `-Tier` for sub-commands (`Watch`, `Diff`, `Test`).
 
 ---
 
@@ -1715,6 +1769,56 @@ The `SubAction` field indicates which sub-command was executed (`Register`, `Unr
 ```
 
 `TargetAction` is the action that was run on each target. `Results` contains per-host status, exit code, duration, and the parsed JSON result from each target. `OutputPath` is present when `OutputDir` was configured. Exit code 1 if any target failed or timed out.
+
+### PatchStatus JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.43.0",
+  "Action": "PatchStatus",
+  "Timestamp": "2026-03-13T20:00:00",
+  "Hostname": "SERVER01",
+  "LastPatch": { "KBID": "KB5034441", "InstalledOn": "2026-02-28", "DaysSince": 13 },
+  "PatchCurrency": "OK",
+  "PendingReboot": false,
+  "UpdateService": { "Status": "Running", "StartType": "Automatic" },
+  "RecentUpdates": [
+    { "Title": "2026-02 Cumulative Update", "Date": "2026-02-28T10:00:00", "Result": "Succeeded", "KBID": "KB5034441" }
+  ],
+  "Summary": { "TotalRecent": 15, "Succeeded": 14, "Failed": 1, "DaysSinceLastPatch": 13 }
+}
+```
+
+`PatchCurrency` values: `OK` (0-30 days), `Warning` (31-60), `Critical` (61+), `Unknown`. Exit code 1 when `Critical` or `PendingReboot` is true.
+
+### UserAudit JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.43.0",
+  "Action": "UserAudit",
+  "Timestamp": "2026-03-13T20:00:00",
+  "Hostname": "SERVER01",
+  "Summary": { "Total": 5, "Enabled": 3, "Disabled": 2, "Issues": 1, "Administrators": 2 },
+  "Accounts": [
+    {
+      "Name": "Administrator",
+      "Enabled": false,
+      "PasswordLastSet": "2025-01-15T10:00:00",
+      "PasswordAgeDays": 422,
+      "LastLogon": null,
+      "LastLogonDays": null,
+      "PasswordExpires": "Never",
+      "IsAdmin": true,
+      "Flags": ["OLD PWD", "NO LOGIN"]
+    }
+  ]
+}
+```
+
+`Issues` counts accounts with any flag set. Exit code 1 when `Issues > 0`. Flags: `OLD PWD`, `AGING`, `EXPIRED`, `STALE`, `NO LOGIN`.
 
 ### Parsing JSON in PowerShell
 
