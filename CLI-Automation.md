@@ -398,6 +398,36 @@ Generates HTML reports from the command line. Requires `-Config` to specify the 
 
 **Note:** `-Tier` is ignored for this action.
 
+### ListeningPorts
+
+Scans all TCP listening endpoints on the local machine. Returns port numbers, bind addresses, owning process names and PIDs, and well-known service labels.
+
+```powershell
+.\RackStack.exe -Action ListeningPorts -OutputFormat JSON -Silent
+```
+
+**Note:** `-Tier` and `-Config` are ignored for this action.
+
+### SoftwareList
+
+Inventories installed software from both 64-bit and 32-bit registry hives. Deduplicates entries and includes name, version, publisher, install date, and estimated size.
+
+```powershell
+.\RackStack.exe -Action SoftwareList -OutputFormat JSON -Silent
+```
+
+**Note:** `-Tier` and `-Config` are ignored for this action.
+
+### Uptime
+
+Reports current uptime with status classification (OK, Warning at 30+ days, Critical at 60+ days) and recent reboot history from the Windows event log. Detects both planned restarts (Event ID 1074) and unexpected shutdowns (Event ID 6008).
+
+```powershell
+.\RackStack.exe -Action Uptime -OutputFormat JSON -Silent
+```
+
+**Note:** `-Tier` and `-Config` are ignored for this action.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -418,7 +448,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`, `Export`, `Trend`, `CertCheck`, `ReportHTML`, `ListeningPorts`, `SoftwareList`, `Uptime`) ignore the `-Tier` parameter.
 
 ---
 
@@ -960,6 +990,82 @@ Status values: `Expired` (past due), `Critical` (≤7 days), `Warning` (≤30 da
 ```
 
 The `Generated` flag indicates whether the HTML file was successfully created. `ReportType` matches the `-Config` parameter value (Health, Readiness, or Trend).
+
+### ListeningPorts JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.35.0",
+  "Action": "ListeningPorts",
+  "Timestamp": "2026-03-13T19:00:00",
+  "Hostname": "SERVER01",
+  "Summary": {
+    "TotalEndpoints": 24,
+    "UniquePorts": 18
+  },
+  "Ports": [
+    { "Port": 80, "Address": "0.0.0.0", "Process": "httpd", "PID": 1234, "Service": "HTTP" },
+    { "Port": 443, "Address": "0.0.0.0", "Process": "httpd", "PID": 1234, "Service": "HTTPS" },
+    { "Port": 3389, "Address": "0.0.0.0", "Process": "svchost", "PID": 456, "Service": "RDP" },
+    { "Port": 5985, "Address": "0.0.0.0", "Process": "svchost", "PID": 789, "Service": "WinRM" }
+  ]
+}
+```
+
+Well-known service labels: SSH (22), DNS (53), HTTP (80), RPC (135), NetBIOS (139), LDAP (389), HTTPS (443), SMB (445), LDAPS (636), MSSQL (1433), iSCSI (3260), RDP (3389), WinRM (5985), WinRM-S (5986).
+
+### SoftwareList JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.35.0",
+  "Action": "SoftwareList",
+  "Timestamp": "2026-03-13T19:00:00",
+  "Hostname": "SERVER01",
+  "Count": 47,
+  "Software": [
+    {
+      "Name": "Microsoft Visual C++ 2019 Redistributable",
+      "Version": "14.29.30133",
+      "Publisher": "Microsoft Corporation",
+      "InstallDate": "2025-06-15",
+      "SizeMB": 24.3
+    }
+  ]
+}
+```
+
+Scans both 64-bit and 32-bit (Wow6432Node) registry hives. Entries are deduplicated by name+version and sorted alphabetically.
+
+### Uptime JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.35.0",
+  "Action": "Uptime",
+  "Timestamp": "2026-03-13T19:00:00",
+  "Hostname": "SERVER01",
+  "LastBoot": "2026-02-27T03:15:00",
+  "Uptime": {
+    "Days": 14.66,
+    "Display": "14d 15h 45m",
+    "Status": "OK"
+  },
+  "RebootHistory": {
+    "Total": 5,
+    "Unexpected": 1,
+    "Events": [
+      { "Time": "2026-02-27T03:12:00", "Type": "Planned", "Reason": "The process ... initiated the restart..." },
+      { "Time": "2026-01-15T02:30:00", "Type": "Unexpected", "Reason": "Unexpected shutdown (crash/power loss)" }
+    ]
+  }
+}
+```
+
+Status values: `OK` (< 30 days), `Warning` (30-59 days), `Critical` (60+ days). Events include up to 20 planned restarts (Event ID 1074) and 10 unexpected shutdowns (Event ID 6008).
 
 ### Parsing JSON in PowerShell
 
