@@ -252,6 +252,70 @@ Invoke-Command -ComputerName $servers -ScriptBlock {
 
 **Note:** `-Tier` is ignored for this action.
 
+### Aggregate
+
+Added in v1.32.0. Reads a directory of JSON output files from previous CLI runs and produces a fleet-wide summary report. Auto-detects the action type from each file and aggregates per type.
+
+```powershell
+# Aggregate all JSON reports in a directory
+.\RackStack.exe -Action Aggregate -Config "C:\Reports\fleet" -OutputFormat JSON
+
+# Also accepts a single JSON array file
+.\RackStack.exe -Action Aggregate -Config "C:\Reports\all-reports.json" -OutputFormat JSON
+```
+
+**Supported aggregations by action type:**
+
+| Action | Aggregated Metrics |
+|--------|-------------------|
+| HealthCheck | Health status distribution (OK/Warning/Critical) |
+| Harden | Score avg/min/max, top 10 common failures across fleet |
+| Compliance | Readiness score stats, total drift items, hosts with drift |
+| Inventory | OS distribution, domain distribution, top roles |
+| Snapshot | CPU/memory/disk avg/min/max across hosts |
+| Remediate | Total fixed/skipped/failed/manual, hosts needing reboot |
+
+**Fleet monitoring pipeline example:**
+
+```powershell
+# Collect reports from fleet, then aggregate
+$servers = Get-Content "C:\servers.txt"
+foreach ($s in $servers) {
+    Invoke-Command -Computer $s { C:\Tools\RackStack.exe -Action Harden -OutputFormat JSON -Silent } |
+        Set-Content "C:\Reports\fleet\$s-harden.json"
+}
+.\RackStack.exe -Action Aggregate -Config "C:\Reports\fleet" -OutputFormat JSON | ConvertFrom-Json
+```
+
+**Note:** `-Tier` is ignored for this action.
+
+### Compare
+
+Added in v1.32.0. Performs side-by-side comparison of two JSON outputs from previous CLI runs. Takes two comma-separated file paths via `-Config`.
+
+```powershell
+# Compare inventory of two servers
+.\RackStack.exe -Action Compare -Config "server01-inventory.json,server02-inventory.json" -OutputFormat JSON
+
+# Compare security posture between hosts
+.\RackStack.exe -Action Compare -Config "C:\Reports\host-a-harden.json,C:\Reports\host-b-harden.json"
+```
+
+**Action-specific comparison features:**
+
+| Action | Compared Properties |
+|--------|-------------------|
+| Inventory | OS, version, domain, manufacturer, model, CPU, cores, memory, roles, volume count |
+| Snapshot | CPU%, memory%, per-disk used% with delta calculations |
+| Harden | Overall score, passed/failed counts, per-check status diff |
+| Compliance | Readiness score, passed checks, drift count |
+| HealthCheck | Health status, issue count |
+| *(any other)* | Generic property-level JSON comparison |
+
+Console output shows a color-coded table with OK/DIFF indicators. JSON output includes a `Differences` array with `{Property, HostA, HostB, Match}` per item.
+
+**Note:** `-Tier` is ignored for this action.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -272,7 +336,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`, `Aggregate`, `Compare`) ignore the `-Tier` parameter.
 
 ---
 
@@ -655,6 +719,67 @@ The `Score` field is a percentage (0-100) representing the ratio of passed check
 ```
 
 Each item has an `Action` of `Fixed`, `Failed`, `Skipped`, or `Manual`. The `Summary` provides aggregate counts. `RebootRequired` is `true` when hostname, domain, or feature changes were applied.
+
+### Aggregate JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.32.0",
+  "Action": "Aggregate",
+  "Timestamp": "2026-03-13T16:00:00",
+  "TotalReports": 10,
+  "Hosts": ["SERVER01", "SERVER02", "SERVER03"],
+  "ActionTypes": ["Harden", "Inventory"],
+  "Aggregations": {
+    "Harden": {
+      "Count": 5,
+      "Hosts": ["SERVER01", "SERVER02", "SERVER03"],
+      "ScoreAvg": 72.4,
+      "ScoreMin": 55.0,
+      "ScoreMax": 90.0,
+      "CommonFailures": [
+        { "Check": "Protocol: SMBv1 Disabled", "FailCount": 4 },
+        { "Check": "Audit: Script Block Logging", "FailCount": 3 }
+      ]
+    },
+    "Inventory": {
+      "Count": 5,
+      "Hosts": ["SERVER01", "SERVER02", "SERVER03"],
+      "OSDistribution": [
+        { "OS": "Microsoft Windows Server 2022 Standard", "Count": 3 },
+        { "OS": "Microsoft Windows Server 2019 Standard", "Count": 2 }
+      ],
+      "DomainDistribution": [{ "Domain": "contoso.local", "Count": 5 }],
+      "RoleDistribution": [{ "Role": "Hyper-V", "Count": 4 }]
+    }
+  }
+}
+```
+
+Each action type has its own aggregation keys. Reports from unknown action types still appear in the output with basic count/host data.
+
+### Compare JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.32.0",
+  "Action": "Compare",
+  "Timestamp": "2026-03-13T16:30:00",
+  "HostA": "SERVER01",
+  "HostB": "SERVER02",
+  "CompareType": "Inventory",
+  "Summary": { "Total": 12, "Matched": 9, "Different": 3 },
+  "Differences": [
+    { "Property": "OS", "HostA": "Server 2022 Standard", "HostB": "Server 2022 Datacenter", "Match": false },
+    { "Property": "Domain", "HostA": "contoso.local", "HostB": "contoso.local", "Match": true },
+    { "Property": "CPU Cores", "HostA": "24", "HostB": "16", "Match": false }
+  ]
+}
+```
+
+For Snapshot comparisons, each difference item includes a `Delta` field showing the numeric difference (HostB - HostA). The `CompareType` field indicates which action type was being compared (Inventory, Snapshot, Harden, etc.).
 
 ### Parsing JSON in PowerShell
 
