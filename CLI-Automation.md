@@ -78,6 +78,30 @@ Combines three reports into one pass -- system health, disk space analysis, and 
 .\RackStack.exe -Action QuickScan
 ```
 
+### Inventory
+
+Gathers a complete server inventory and outputs it as structured data. Designed for CMDB integration, asset management, and fleet documentation.
+
+```powershell
+.\RackStack.exe -Action Inventory -OutputFormat JSON -Silent
+```
+
+The inventory includes: hostname, domain membership, OS details, CPU, RAM, serial number, BIOS version, motherboard, physical disks, volumes, network adapters (with IPs, MACs, VLANs, DNS), installed roles/features, licensing status, firewall state, RDP/WinRM status, power plan, timezone, and uptime.
+
+**Fleet inventory example:**
+
+```powershell
+$servers = @("SERVER01", "SERVER02", "SERVER03")
+$fleet = Invoke-Command -ComputerName $servers -ScriptBlock {
+    C:\Temp\RackStack\RackStack.exe -Action Inventory -OutputFormat JSON -Silent | ConvertFrom-Json
+}
+$fleet | Select-Object @{N='Host';E={$_.Inventory.Hostname}},
+    @{N='OS';E={$_.Inventory.OS.Caption}},
+    @{N='CPU';E={$_.Inventory.CPU.Name}},
+    @{N='RAM';E={"$($_.Inventory.MemoryGB) GB"}},
+    @{N='Uptime';E={"$($_.Inventory.UptimeDays) days"}} | Format-Table
+```
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -98,7 +122,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`) ignore the `-Tier` parameter.
 
 ---
 
@@ -245,6 +269,73 @@ For Debloat:
     "AppsRemoved": 8,
     "ServicesDisabled": 3,
     "TasksDisabled": 5
+  }
+}
+```
+
+### Inventory JSON
+
+`Inventory` returns a comprehensive server profile for CMDB/asset management systems.
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.25.0",
+  "Action": "Inventory",
+  "Inventory": {
+    "Timestamp": "2026-03-13T14:30:00Z",
+    "Hostname": "SERVER01",
+    "System": {
+      "Domain": "contoso.local",
+      "PartOfDomain": true,
+      "Manufacturer": "Dell Inc.",
+      "Model": "PowerEdge R750",
+      "SerialNumber": "ABC1234",
+      "BIOSVersion": "2.18.1",
+      "Motherboard": "Dell Inc. 0WMJR0"
+    },
+    "OS": {
+      "Caption": "Microsoft Windows Server 2022 Datacenter",
+      "Version": "10.0.20348",
+      "Build": "20348",
+      "Arch": "64-bit"
+    },
+    "CPU": {
+      "Name": "Intel Xeon Gold 6338",
+      "Cores": 32,
+      "LogicalCores": 64
+    },
+    "MemoryGB": 256.0,
+    "Disks": [
+      { "Number": 0, "FriendlyName": "PERC H755", "SizeGB": 893.1, "BusType": "RAID" }
+    ],
+    "Volumes": [
+      { "Drive": "C:", "Label": "System", "FileSystem": "NTFS", "SizeGB": 237.0, "FreeGB": 82.4 },
+      { "Drive": "D:", "Label": "Data", "FileSystem": "ReFS", "SizeGB": 1862.6, "FreeGB": 945.2 }
+    ],
+    "NetworkAdapters": [
+      {
+        "Name": "Management",
+        "Status": "Up",
+        "MacAddress": "00-50-56-AB-CD-EF",
+        "Speed": "10 Gbps",
+        "IPv4": ["10.0.1.50/24"],
+        "DNS": ["10.0.1.1", "10.0.1.2"]
+      }
+    ],
+    "Roles": {
+      "IsServer": true,
+      "HyperV": true,
+      "FailoverClustering": true,
+      "MPIO": true
+    },
+    "InstalledFeatures": ["Hyper-V", "Failover-Clustering", "Multipath-IO", "RSAT-Clustering"],
+    "Licensing": { "Activated": true, "Edition": "Windows Server 2022 Datacenter" },
+    "RemoteAccess": { "RDP": "Enabled", "WinRM": "Running" },
+    "Firewall": { "Domain": true, "Private": true, "Public": true },
+    "Timezone": "Eastern Standard Time",
+    "PowerPlan": "High Performance",
+    "UptimeDays": 14.3
   }
 }
 ```
