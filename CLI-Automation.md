@@ -102,6 +102,41 @@ $fleet | Select-Object @{N='Host';E={$_.Inventory.Hostname}},
     @{N='Uptime';E={"$($_.Inventory.UptimeDays) days"}} | Format-Table
 ```
 
+### DriftCheck
+
+Detects configuration drift by comparing the current server state against a saved baseline. Has two modes depending on whether `-Config` is provided.
+
+**Capture mode** -- save the current server state as a baseline (no `-Config`):
+
+```powershell
+.\RackStack.exe -Action DriftCheck -Silent
+```
+
+This captures the current state (hostname, domain, timezone, power plan, network config, roles, licensing, firewall, remote access, etc.) and saves it as a timestamped JSON file in the config directory (`%USERPROFILE%\.rackstackconfig\baselines\`).
+
+**Compare mode** -- check current state against a saved baseline:
+
+```powershell
+.\RackStack.exe -Action DriftCheck -Config "C:\baselines\server01-baseline.json" -Silent
+```
+
+Compares every setting in the baseline against the live server state and reports matches/drifts. Exit code `0` means no drift detected.
+
+**Fleet drift monitoring example:**
+
+```powershell
+$servers = @("SERVER01", "SERVER02", "SERVER03")
+$drifted = Invoke-Command -ComputerName $servers -ScriptBlock {
+    $result = C:\Temp\RackStack\RackStack.exe -Action DriftCheck `
+        -Config "C:\baselines\$env:COMPUTERNAME.json" `
+        -OutputFormat JSON -Silent | ConvertFrom-Json
+    if ($result.Status -eq 'Drifted') { $result }
+}
+$drifted | Select-Object Hostname, DriftCount, @{N='Drifts';E={
+    ($_.Checks | Where-Object { -not $_.Match } | ForEach-Object { $_.Setting }) -join ', '
+}} | Format-Table
+```
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -122,7 +157,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`) ignore the `-Tier` parameter.
 
 ---
 
@@ -339,6 +374,46 @@ For Debloat:
   }
 }
 ```
+
+### DriftCheck JSON
+
+**Compare mode** -- when `-Config` is provided:
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.27.0",
+  "Action": "DriftCheck",
+  "Hostname": "SERVER01",
+  "Baseline": "C:\\baselines\\server01-baseline.json",
+  "Checks": [
+    { "Setting": "Hostname", "Expected": "SERVER01", "Current": "SERVER01", "Match": true },
+    { "Setting": "Timezone", "Expected": "Eastern Standard Time", "Current": "Pacific Standard Time", "Match": false },
+    { "Setting": "PowerPlan", "Expected": "High Performance", "Current": "Balanced", "Match": false },
+    { "Setting": "RDP", "Expected": "Enabled", "Current": "Enabled", "Match": true }
+  ],
+  "DriftCount": 2,
+  "Status": "Drifted"
+}
+```
+
+The `Status` field is `Clean` when all checks match, or `Drifted` when any setting has changed. `DriftCount` gives the total number of mismatches.
+
+**Capture mode** -- when no `-Config` is provided:
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.27.0",
+  "Action": "DriftCheck",
+  "Mode": "Capture",
+  "Hostname": "SERVER01",
+  "Baseline": { ... },
+  "SavedTo": "C:\\Users\\admin\\.rackstackconfig\\baselines\\SERVER01_2026-03-13_143000.json"
+}
+```
+
+The `Baseline` field contains the full captured state (same structure as a saved baseline file). `SavedTo` is the path where the baseline was written.
 
 ### Parsing JSON in PowerShell
 
