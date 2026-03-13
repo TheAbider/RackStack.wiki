@@ -222,6 +222,36 @@ $audits | Select-Object @{N='Host';E={$_.Hostname}},
 
 **Note:** `-Tier` is ignored for this action. The audit always runs all checks.
 
+### Remediate
+
+Automatically fixes drifted settings by comparing current state to a saved baseline and applying corrections. Requires `-Config <baseline.json>`.
+
+**Basic remediation:**
+
+```powershell
+.\RackStack.exe -Action Remediate -Config "C:\baselines\server01.json" -OutputFormat JSON -Silent
+```
+
+Supported remediations: Timezone, Power Plan, RDP, WinRM, DNS, IP Address/Gateway, Windows Features (Hyper-V, MPIO, Failover Clustering), Hostname. Domain join is flagged as Manual (requires credentials). Feature uninstall is skipped (destructive). Hostname is applied last (triggers reboot).
+
+**Fleet remediation pipeline:**
+
+```powershell
+# 1. Capture baseline from golden image
+.\RackStack.exe -Action DriftCheck -OutputFormat JSON -Silent > golden-baseline.json
+
+# 2. Remediate drifted servers
+$servers = @("SERVER01", "SERVER02")
+Invoke-Command -ComputerName $servers -ScriptBlock {
+    C:\Temp\RackStack\RackStack.exe -Action Remediate -Config "\\share\golden-baseline.json" -OutputFormat JSON -Silent | ConvertFrom-Json
+} | Select-Object @{N='Host';E={$_.Hostname}},
+    @{N='Fixed';E={$_.Summary.Fixed}},
+    @{N='Failed';E={$_.Summary.Failed}},
+    @{N='Reboot';E={$_.RebootRequired}} | Format-Table
+```
+
+**Note:** `-Tier` is ignored for this action.
+
 ### Batch
 
 Runs JSON-driven full server configuration. Requires `-Config` pointing to a batch config file. See [Batch Mode](Batch-Mode) for the full config reference, template generation, and all 24 batch steps.
@@ -242,7 +272,7 @@ The `-Tier` parameter applies to `Cleanup` and `Debloat` actions. It defaults to
 | `Standard` | Recommended balance of thoroughness and safety |
 | `Aggressive` | Maximum cleanup/removal, review results afterward |
 
-Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`) ignore the `-Tier` parameter.
+Other actions (`HealthCheck`, `QuickScan`, `Batch`, `Inventory`, `DriftCheck`, `Snapshot`, `Compliance`, `Harden`, `Remediate`) ignore the `-Tier` parameter.
 
 ---
 
@@ -596,6 +626,35 @@ The `Readiness.Score` field is a percentage (0-100). The `Drift` section is only
 ```
 
 The `Score` field is a percentage (0-100) representing the ratio of passed checks to total checks. Each check has a `Status` of `Pass`, `Fail`, `Warn`, or `Info`. The `Summary` object provides aggregate counts. `-Tier` is ignored for this action.
+
+### Remediate JSON
+
+```json
+{
+  "Tool": "RackStack",
+  "Version": "1.31.0",
+  "Action": "Remediate",
+  "Hostname": "SERVER01",
+  "Baseline": "C:\\baselines\\server01.json",
+  "Timestamp": "2026-03-13T15:00:00",
+  "Summary": {
+    "Total": 4,
+    "Fixed": 2,
+    "Skipped": 1,
+    "Failed": 0,
+    "Manual": 1
+  },
+  "Items": [
+    { "Setting": "Timezone", "Expected": "Eastern Standard Time", "Current": "Pacific Standard Time", "Action": "Fixed", "Detail": "Set timezone to Eastern Standard Time" },
+    { "Setting": "PowerPlan", "Expected": "High Performance", "Current": "Balanced", "Action": "Fixed", "Detail": "Set power plan to High Performance" },
+    { "Setting": "Gateway", "Expected": "10.0.0.1", "Current": "10.0.1.1", "Action": "Skipped", "Detail": "Applied with IPAddress" },
+    { "Setting": "Domain", "Expected": "contoso.local", "Current": "(workgroup)", "Action": "Manual", "Detail": "Domain join requires credentials" }
+  ],
+  "RebootRequired": false
+}
+```
+
+Each item has an `Action` of `Fixed`, `Failed`, `Skipped`, or `Manual`. The `Summary` provides aggregate counts. `RebootRequired` is `true` when hostname, domain, or feature changes were applied.
 
 ### Parsing JSON in PowerShell
 
