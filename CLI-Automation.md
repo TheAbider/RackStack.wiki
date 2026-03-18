@@ -2206,9 +2206,17 @@ Checks Windows Admin Center readiness: WinRM, PS Remoting, HTTPS certificates, C
 .\RackStack.exe -Action WACConnectivityAudit
 ```
 
+### AzureADAudit
+
+Checks Azure AD / Entra ID join status, tenant info, MDM/Intune enrollment, device compliance, and SSO state. No Azure modules required — uses `dsregcmd`.
+
+```powershell
+.\RackStack.exe -Action AzureADAudit -OutputFormat JSON
+```
+
 ### Full Action List
 
-Run `-ListActions` to see all 145 available actions with descriptions:
+Run `-ListActions` to see all 146 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions
