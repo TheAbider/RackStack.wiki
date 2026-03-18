@@ -2124,9 +2124,34 @@ Checks WinRM service status, listeners (HTTP/HTTPS), auth methods (Basic/Kerbero
 .\RackStack.exe -Action WinRMAudit
 ```
 
+### ClusterHealthScore
+
+Computes a unified 0-100 health score for failover clusters by aggregating node health, resource health, CSV health, and quorum health. Returns letter grade (A+ to F).
+
+```powershell
+.\RackStack.exe -Action ClusterHealthScore
+.\RackStack.exe -Action ClusterHealthScore -OutputFormat JSON
+```
+
+### VMInventoryExport
+
+Comprehensive VM inventory: state, CPU, memory, disks, NICs, checkpoints, replication state. JSON output includes full per-VM detail.
+
+```powershell
+.\RackStack.exe -Action VMInventoryExport -OutputFormat JSON > inventory.json
+```
+
+### VMSnapshotAudit
+
+Per-VM checkpoint health: count, age (oldest/newest), estimated AVHD size. Flags checkpoints >7 days and VMs with >5 deep checkpoint trees.
+
+```powershell
+.\RackStack.exe -Action VMSnapshotAudit
+```
+
 ### Full Action List
 
-Run `-ListActions` to see all 132 available actions with descriptions:
+Run `-ListActions` to see all 135 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions
