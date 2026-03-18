@@ -193,4 +193,18 @@ Configure cluster paths in `defaults.json`:
 
 ---
 
+## Cluster CLI Actions
+
+For headless/fleet monitoring:
+
+| Action | Description |
+|--------|-------------|
+| `ClusterHealthScore` | Unified 0-100 cluster health score (nodes, resources, CSVs, quorum) |
+| `CSVSpaceAudit` | Cluster Shared Volume capacity with critical/warning thresholds |
+| `ClusterAudit` | Cluster nodes, resources, and groups inventory |
+| `ClusterQuorumAudit` | Quorum type, witness health, node vote weights |
+| `ClusterNetworkAudit` | Cluster network roles and partition events |
+
+---
+
 See also: [Storage Manager](Storage-Manager) | [Configuration Export](Configuration-Export) | [Runbook: Host Migration](Runbook-Host-Migration)
