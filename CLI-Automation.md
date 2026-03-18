@@ -2068,3 +2068,67 @@ These transcripts capture all console output and are useful for post-run review,
 ```powershell
 Get-ChildItem C:\Temp\RackStackConfig_*.log | Sort-Object LastWriteTime -Descending | Select-Object -First 1 | Get-Content
 ```
+
+---
+
+## v1.80.0+ Infrastructure Audit Actions
+
+These actions were added in v1.80.0 for storage, network, and system diagnostics. All support `-OutputFormat JSON`.
+
+### DiskLatencyAudit
+
+Checks physical disk read/write latency and queue lengths. Flags >10ms (warning) or >20ms (critical).
+
+```powershell
+.\RackStack.exe -Action DiskLatencyAudit
+.\RackStack.exe -Action DiskLatencyAudit -OutputFormat JSON
+```
+
+### NICOffloadAudit
+
+Inventories NIC offload settings (RSS, VMQ, RDMA, RSC, checksum offload, LSO) per physical adapter. Flags disabled RSS.
+
+```powershell
+.\RackStack.exe -Action NICOffloadAudit
+```
+
+### StorageTimeoutAudit
+
+Checks disk timeout, iSCSI MaxRequestHoldTime/LinkDownTime, MPIO PDORemovePeriod, and StorPort IoTimeout. Flags low values that cause BSODs during SAN maintenance.
+
+```powershell
+.\RackStack.exe -Action StorageTimeoutAudit
+```
+
+### EventLogCapacityAudit
+
+Checks event log sizes, capacity utilization, and retention mode for critical logs (Application, System, Security, Setup, Hyper-V). Flags logs near 90% capacity and Retain mode logs that stop recording when full.
+
+```powershell
+.\RackStack.exe -Action EventLogCapacityAudit
+```
+
+### TcpSettingsAudit
+
+Checks TCP auto-tuning level, chimney offload, congestion provider, ECN, RFC 1323 timestamps, RSS adapter count, and dynamic port range.
+
+```powershell
+.\RackStack.exe -Action TcpSettingsAudit
+```
+
+### WinRMAudit
+
+Checks WinRM service status, listeners (HTTP/HTTPS), auth methods (Basic/Kerberos/Negotiate/CredSSP), trusted hosts, and encryption. Flags Basic auth, wildcard trusted hosts, and unencrypted transport.
+
+```powershell
+.\RackStack.exe -Action WinRMAudit
+```
+
+### Full Action List
+
+Run `-ListActions` to see all 132 available actions with descriptions:
+
+```powershell
+.\RackStack.exe -ListActions
+.\RackStack.exe -ListActions -OutputFormat JSON
+```
