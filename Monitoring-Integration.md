@@ -59,8 +59,11 @@ RackStack.exe -Action HealthDashboard -OutputFormat JSON -Silent -OutputFile "\\
 
 | Action | Score Range | Components |
 |--------|-----------|------------|
+| `ServerScore` | 0-100 | CPU (15), Memory (15), Disk (20), Security (20), Events (10), Uptime (10), Network (10) |
 | `ClusterHealthScore` | 0-100 | Nodes (25), Resources (25), CSVs (25), Quorum (25) |
 | `StorageHealthScore` | 0-100 | Disk health (40), Capacity (30), Latency (20), MPIO (10) |
+
+`ServerScore` is the recommended single-number health indicator for fleet dashboards. It covers all server health dimensions in one call with a letter grade (A+ through F).
 
 Both return letter grades (A+ through F) and are designed for fleet dashboards.
 
