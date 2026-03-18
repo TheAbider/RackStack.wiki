@@ -239,6 +239,8 @@ Before executing any steps, batch mode runs a full validation pass:
 - Invalid `StorageBackendType` (must be one of: iSCSI, FC, S2D, SMB3, NVMeoF, Local)
 - Invalid `DCPromoType` (must be NewForest, AdditionalDC, or RODC)
 - `ForestName` missing when `PromoteToDC` is `true` and `DCPromoType` is `NewForest`
+- `AdapterName` specifies a network adapter that doesn't exist on this server (v1.80.0+)
+- Duplicate vNIC names in `CustomVNICs` array (v1.80.0+)
 
 **Warnings (display but continue):**
 - Hostname not set (server keeps its current name)
@@ -248,6 +250,8 @@ Before executing any steps, batch mode runs a full validation pass:
 - `CreateSETSwitch` without `InstallHyperV`
 - Invalid `ServerRoleTemplate` key (template not found in built-in or custom)
 - `PromoteToDC` without `ServerRoleTemplate: "DC"` (AD DS features may not be installed)
+- `PromoteToDC` with `DomainName` and `DCPromoType: NewForest` — potential conflict (v1.80.0+)
+- `InitializeHostStorage` without Hyper-V installed (v1.80.0+)
 
 ---
 
