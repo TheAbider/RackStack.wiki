@@ -21,6 +21,9 @@ The System Health Check (**Tools & Utilities** → **System Health Check**) show
 - **Hyper-V Guest Health** -- per-running-VM heartbeat status, CPU count, and RAM assigned (only shown when Hyper-V is installed)
 - **Top 5 CPU Processes** -- highest CPU consumers with working set memory
 
+### v1.80.0+ Sections
+- **Event Log Capacity** -- Application, System, Security log capacity utilization. Flags logs >=90% full that may stop recording events.
+
 All sections are mirrored in the **HTML Health Report** for offline review and sharing.
 
 ## Performance Snapshots
