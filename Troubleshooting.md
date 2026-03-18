@@ -654,3 +654,16 @@ The sweep tool uses parallel background jobs for speed:
 - Custom start/end octets can be specified.
 - Results show IP, reverse DNS hostname (if available), and total hosts alive.
 - 30-second timeout for the entire sweep.
+
+---
+
+## CIM/WMI Timeouts
+
+RackStack uses `-OperationTimeoutSec 8` on all CIM queries inside `Invoke-WithTimeout` to prevent hangs on systems with cold WMI providers (common on Server 2025). If you see "timed out" messages:
+
+1. **Verify WMI health**: `winmgmt /verifyrepository`
+2. **Rebuild if corrupt**: `winmgmt /salvagerepository`
+3. **Check for hung WMI providers**: `tasklist /svc | findstr WmiPrvSE` — if multiple instances with high memory, restart the service
+4. **Manual test**: `Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15` — if this hangs, WMI itself is the problem
+
+RackStack will continue functioning with degraded data when CIM times out — it won't crash or freeze.
