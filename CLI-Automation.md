@@ -2149,9 +2149,18 @@ Per-VM checkpoint health: count, age (oldest/newest), estimated AVHD size. Flags
 .\RackStack.exe -Action VMSnapshotAudit
 ```
 
+### StorageHealthScore
+
+Unified 0-100 storage health score: disk health (40pts), volume capacity (30pts), disk latency (20pts), MPIO path redundancy (10pts). Letter grade (A+ to F). Pairs with `ClusterHealthScore`.
+
+```powershell
+.\RackStack.exe -Action StorageHealthScore
+.\RackStack.exe -Action StorageHealthScore -OutputFormat JSON
+```
+
 ### Full Action List
 
-Run `-ListActions` to see all 135 available actions with descriptions:
+Run `-ListActions` to see all 136 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions
