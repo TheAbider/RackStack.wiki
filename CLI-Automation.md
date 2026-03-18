@@ -2158,9 +2158,25 @@ Unified 0-100 storage health score: disk health (40pts), volume capacity (30pts)
 .\RackStack.exe -Action StorageHealthScore -OutputFormat JSON
 ```
 
+### SMBConnectionAudit
+
+Reports active SMB sessions, open files, and non-system shares.
+
+```powershell
+.\RackStack.exe -Action SMBConnectionAudit
+```
+
+### VolumeLabelAudit
+
+Lists all fixed volumes with labels and flags unlabeled non-C: drives.
+
+```powershell
+.\RackStack.exe -Action VolumeLabelAudit
+```
+
 ### Full Action List
 
-Run `-ListActions` to see all 136 available actions with descriptions:
+Run `-ListActions` to see all 139 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions
