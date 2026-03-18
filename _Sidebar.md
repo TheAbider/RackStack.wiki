@@ -27,6 +27,7 @@
 - [Server Role Templates](Server-Role-Templates)
 - [AD DS Promotion](AD-DS-Promotion)
 - [CLI & Automation](CLI-Automation)
+- [Monitoring Integration](Monitoring-Integration)
 - [System Debloat](System-Debloat)
 
 **Runbooks**
