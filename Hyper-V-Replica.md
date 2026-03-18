@@ -283,4 +283,18 @@ Permanently removes replication configuration from a VM. This stops all replicat
 
 ---
 
+## Hyper-V CLI Actions
+
+| Action | Description |
+|--------|-------------|
+| `HyperVAudit` | VM inventory + checkpoint age + replication health |
+| `VMInventoryExport` | Full VM inventory (state, CPU, memory, disks, NICs) |
+| `VMSnapshotAudit` | Checkpoint age, size, count per VM |
+| `VMOvercommitAudit` | CPU/RAM overcommit ratios |
+| `VMResourceWaste` | Oversized VM resource allocations |
+| `ReplicaLagAudit` | Replication lag + missed cycles |
+| `LiveMigrationAudit` | Live migration config + failures |
+
+---
+
 See also: [Cluster Management](Cluster-Management) | [Storage Backends](Storage-Backends) | [Batch Mode](Batch-Mode) | [Troubleshooting](Troubleshooting)
