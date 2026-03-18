@@ -38,6 +38,7 @@ For pre-configuration, download `defaults.example.json`, rename to `defaults.jso
 - **[Server Role Templates](Server-Role-Templates)** -- 10 built-in role templates plus custom templates
 - **[AD DS Promotion](AD-DS-Promotion)** -- Domain Controller promotion wizards (New Forest, Additional DC, RODC)
 - **[CLI & Automation](CLI-Automation)** -- Headless mode, one-liner deployment, Ansible/RMM integration, exit codes
+- **[Monitoring Integration](Monitoring-Integration)** -- SCOM, Zabbix, PRTG integration, HealthDashboard, fleet scanning
 - **[System Debloat](System-Debloat)** -- Remove bloatware, disable telemetry, optimize services (Light/Standard/Aggressive profiles)
 
 ### Runbooks
