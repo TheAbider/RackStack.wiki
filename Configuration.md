@@ -609,3 +609,25 @@ When using batch mode with `ConfigType: "HOST"`, additional keys control Hyper-V
 | `ConfigureDefenderExclusions` | bool | Add Defender exclusions for Hyper-V and VM paths |
 
 For full details, default values, and examples, see the [Batch Mode Guide](Batch-Mode).
+
+---
+
+## CLI Defaults
+
+The `CLIDefaults` section in `defaults.json` sets organization-wide defaults for CLI actions:
+
+```json
+"CLIDefaults": {
+    "OutputFormat": "Console",
+    "DefaultTier": "Standard",
+    "QuietMode": false
+}
+```
+
+| Key | Values | Description |
+|-----|--------|-------------|
+| `OutputFormat` | `Console` / `JSON` | Default output format for all CLI actions |
+| `DefaultTier` | `Light` / `Standard` / `Aggressive` | Default tier for Cleanup/Debloat |
+| `QuietMode` | `true` / `false` | Suppress confirmation prompts |
+
+Override per-run with `-OutputFormat JSON`, `-Tier Aggressive`, or `-Silent`.
