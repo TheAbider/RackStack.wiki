@@ -285,4 +285,20 @@ When using batch mode with `ConfigType: "HOST"`, the following keys control stor
 
 ---
 
+## Storage CLI Actions
+
+RackStack includes storage-specific CLI actions for fleet monitoring:
+
+| Action | Description |
+|--------|-------------|
+| `StorageHealthScore` | Unified 0-100 storage health score |
+| `DiskLatencyAudit` | Physical disk read/write latency |
+| `StorageTimeoutAudit` | Disk/iSCSI/MPIO timeout settings |
+| `CSVSpaceAudit` | Cluster Shared Volume capacity |
+| `VolumeLabelAudit` | Volume labels + unlabeled detection |
+
+Run with `-OutputFormat JSON` for fleet automation.
+
+---
+
 See also: [HA iSCSI with MPIO](Runbook-HA-iSCSI) | [Configuration Guide](Configuration) | [Batch Mode](Batch-Mode) | [Troubleshooting](Troubleshooting)
