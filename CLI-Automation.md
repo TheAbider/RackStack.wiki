@@ -2174,9 +2174,41 @@ Lists all fixed volumes with labels and flags unlabeled non-C: drives.
 .\RackStack.exe -Action VolumeLabelAudit
 ```
 
+### HealthDashboard
+
+All-in-one monitoring endpoint — CPU, memory, disk, uptime, reboot status, events, certificates, Hyper-V in a single JSON call. The one action your monitoring system needs.
+
+```powershell
+.\RackStack.exe -Action HealthDashboard -OutputFormat JSON
+```
+
+### SCCMClientAudit
+
+Checks SCCM/MECM client health: service status, version, cache, last policy, management point.
+
+```powershell
+.\RackStack.exe -Action SCCMClientAudit -OutputFormat JSON
+```
+
+### SCOMAgentAudit
+
+Checks SCOM agent: service status, management group registrations, agent version.
+
+```powershell
+.\RackStack.exe -Action SCOMAgentAudit -OutputFormat JSON
+```
+
+### WACConnectivityAudit
+
+Checks Windows Admin Center readiness: WinRM, PS Remoting, HTTPS certificates, CredSSP, WAC gateway.
+
+```powershell
+.\RackStack.exe -Action WACConnectivityAudit
+```
+
 ### Full Action List
 
-Run `-ListActions` to see all 139 available actions with descriptions:
+Run `-ListActions` to see all 145 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions
