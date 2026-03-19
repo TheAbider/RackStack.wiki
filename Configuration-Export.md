@@ -32,6 +32,7 @@ The export captures the following sections:
 - **Format:** Plain text file (UTF-8)
 - **Default path:** `%USERPROFILE%\Desktop\{HOSTNAME}_Config_{timestamp}.txt`
 - **Custom path:** Enter any path when prompted
+- **Atomic writes:** Exports write to a temporary file first, then move to the final path. This prevents partial/corrupted files if a crash or power loss occurs during export.
 
 ---
 
