@@ -2216,7 +2216,33 @@ Checks Azure AD / Entra ID join status, tenant info, MDM/Intune enrollment, devi
 
 ### Full Action List
 
-Run `-ListActions` to see all 146 available actions with descriptions:
+### ServerScore
+
+Unified 0-100 server health + compliance score covering CPU (15pts), memory (15pts), disk (20pts), security (20pts), events (10pts), uptime (10pts), and network (10pts). Returns a letter grade (A+ through F). The recommended single-number health indicator for fleet dashboards.
+
+```powershell
+.\RackStack.exe -Action ServerScore -OutputFormat JSON
+```
+
+### FleetReport
+
+Reads a directory of HealthDashboard or ServerScore JSON output files and generates an aggregate fleet health summary. Shows healthy/warning/critical server counts, worst performers with scores, and common issues.
+
+```powershell
+# Point to a directory containing health JSON files from multiple servers
+.\RackStack.exe -Action FleetReport -Config "C:\health-reports" -OutputFormat JSON
+
+# Workflow: each server saves health JSON to a shared directory
+.\RackStack.exe -Action HealthDashboard -OutputFormat JSON -Silent > "\\share\health\$env:COMPUTERNAME.json"
+# Then aggregate from the orchestrator
+.\RackStack.exe -Action FleetReport -Config "\\share\health" -OutputFormat JSON
+```
+
+**Config:** Required — path to a directory containing `.json` health report files. Exit code 1 if any server is in critical state.
+
+### Full Action List
+
+Run `-ListActions` to see all 148 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions

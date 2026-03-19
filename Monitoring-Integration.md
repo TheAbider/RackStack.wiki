@@ -76,6 +76,22 @@ Both return letter grades (A+ through F) and are designed for fleet dashboards.
 | `WACConnectivityAudit` | Windows Admin Center readiness (WinRM, PS Remoting, HTTPS) |
 | `AzureADAudit` | Azure AD / Entra ID join, Intune enrollment, compliance |
 
+## FleetReport — Aggregate Health Dashboard
+
+`FleetReport` reads a directory of HealthDashboard or ServerScore JSON outputs and produces a fleet-wide summary:
+
+```powershell
+# Each server saves its health JSON to a shared directory (scheduled task)
+.\RackStack.exe -Action HealthDashboard -OutputFormat JSON -Silent > "\\monitor\health\$env:COMPUTERNAME.json"
+
+# Orchestrator aggregates all reports
+.\RackStack.exe -Action FleetReport -Config "\\monitor\health" -OutputFormat JSON
+```
+
+**Output includes:** healthy/warning/critical server counts, worst performers ranked by score, and per-server status. Exit code 1 if any server is critical.
+
+Pairs with `ServerScore` for unified 0-100 health grades, and `FleetScan` for real-time fleet-wide scanning.
+
 ## Fleet Scanning
 
 Use `FleetScan` to run any action across multiple servers:
