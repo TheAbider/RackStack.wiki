@@ -81,6 +81,31 @@ The "days until full" calculation compares disk usage between the oldest and new
 4. Review capacity estimates and identify bottlenecks
 ```
 
+## ServerScore — Unified Health Grade
+
+`ServerScore` (v1.84.0+) provides a single 0-100 health score with letter grade (A+ through F). It combines seven dimensions:
+
+| Component | Weight | What It Measures |
+|-----------|--------|------------------|
+| CPU | 15 | Processor utilization |
+| Memory | 15 | Physical memory pressure |
+| Disk | 20 | Volume capacity across all drives |
+| Security | 20 | Hardening posture (firewall, Defender, protocols) |
+| Events | 10 | Critical/error events in last 24h |
+| Uptime | 10 | Days since last reboot |
+| Network | 10 | NIC errors and adapter status |
+
+```powershell
+# Single server
+.\RackStack.exe -Action ServerScore -OutputFormat JSON -Silent
+
+# Fleet: save scores to shared directory, then aggregate
+.\RackStack.exe -Action ServerScore -OutputFormat JSON -Silent > "\\share\health\$env:COMPUTERNAME.json"
+.\RackStack.exe -Action FleetReport -Config "\\share\health" -OutputFormat JSON
+```
+
+See also: [Monitoring Integration](Monitoring-Integration) for SCOM/Zabbix/PRTG integration patterns.
+
 ## Log Collection
 
 Performance snapshots double as lightweight log collection -- each snapshot is a timestamped JSON document that can be aggregated across servers for fleet-wide monitoring. Export snapshots from multiple hosts and compare them side by side using the trend report generator.
