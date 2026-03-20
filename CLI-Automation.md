@@ -2240,9 +2240,33 @@ Reads a directory of HealthDashboard or ServerScore JSON output files and genera
 
 **Config:** Required — path to a directory containing `.json` health report files. Exit code 1 if any server is in critical state.
 
+### PasswordPolicy
+
+Audits the local password policy (minimum length, complexity requirement, max/min age, history count, reversible encryption) and lockout policy (threshold, duration, reset window) via `secedit` export. Color-coded against security best practices.
+
+```powershell
+.\RackStack.exe -Action PasswordPolicy -OutputFormat JSON
+```
+
+### FirewallRuleAudit
+
+Summarizes all Windows Firewall rules by direction and action (enabled/disabled, inbound/outbound, allow/block). Detects overly permissive inbound allow rules (any remote address + any port) and lists offenders.
+
+```powershell
+.\RackStack.exe -Action FirewallRuleAudit -OutputFormat JSON
+```
+
+### GPResultAudit
+
+Exports and parses Group Policy results (`gpresult /X`). Shows applied computer and user GPOs, domain name, last policy refresh time, and flags access-denied GPOs. Graceful handling for non-domain-joined servers.
+
+```powershell
+.\RackStack.exe -Action GPResultAudit -OutputFormat JSON
+```
+
 ### Full Action List
 
-Run `-ListActions` to see all 148 available actions with descriptions:
+Run `-ListActions` to see all 151 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions
