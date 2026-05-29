@@ -30,6 +30,12 @@
 - [Monitoring Integration](Monitoring-Integration)
 - [System Debloat](System-Debloat)
 
+**Security Operations**
+- [NPS & RADIUS](NPS-RADIUS)
+- [Always-On VPN](Always-On-VPN)
+- [CIS Compliance](CIS-Compliance)
+- [SIEM Forwarder](SIEM-Forwarder)
+
 **Runbooks**
 - [VM Deployment](Runbook-VM-Deployment)
 - [Host Migration](Runbook-Host-Migration)

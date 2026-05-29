@@ -2266,7 +2266,7 @@ Exports and parses Group Policy results (`gpresult /X`). Shows applied computer 
 
 ### Full Action List
 
-Run `-ListActions` to see all 151 available actions with descriptions:
+Run `-ListActions` to see all 189 available actions with descriptions:
 
 ```powershell
 .\RackStack.exe -ListActions

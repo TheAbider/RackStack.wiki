@@ -41,6 +41,13 @@ For pre-configuration, download `defaults.example.json`, rename to `defaults.jso
 - **[Monitoring Integration](Monitoring-Integration)** -- SCOM, Zabbix, PRTG integration, HealthDashboard, fleet scanning
 - **[System Debloat](System-Debloat)** -- Remove bloatware, disable telemetry, optimize services (Light/Standard/Aggressive profiles)
 
+### Security Operations
+The connected security-operations arc — authentication, gateway, posture, and log shipping:
+- **[NPS & RADIUS](NPS-RADIUS)** -- Network Policy Server for 802.1X / VPN authentication, RADIUS clients, config backup/restore
+- **[Always-On VPN](Always-On-VPN)** -- RRAS VPN gateway, RADIUS-to-NPS auth, device/user-tunnel ProfileXML generation
+- **[CIS Compliance](CIS-Compliance)** -- Read-only CIS Windows Server L1 benchmark scan, severity-weighted score, HTML/JSON report
+- **[SIEM Forwarder](SIEM-Forwarder)** -- Windows Event Forwarding, Splunk/Winlogbeat config, Sentinel-via-Arc readiness
+
 ### Runbooks
 - **[VM Deployment](Runbook-VM-Deployment)** -- Multi-VM queue-based deployment workflow
 - **[Host Migration](Runbook-Host-Migration)** -- Cluster node drain, replace, and resume
