@@ -29,6 +29,7 @@
 - [CLI & Automation](CLI-Automation)
 - [Monitoring Integration](Monitoring-Integration)
 - [System Debloat](System-Debloat)
+- [Windows Admin Center](Windows-Admin-Center)
 
 **Security Operations**
 - [NPS & RADIUS](NPS-RADIUS)

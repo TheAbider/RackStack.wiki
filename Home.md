@@ -40,6 +40,7 @@ For pre-configuration, download `defaults.example.json`, rename to `defaults.jso
 - **[CLI & Automation](CLI-Automation)** -- Headless mode, one-liner deployment, Ansible/RMM integration, exit codes
 - **[Monitoring Integration](Monitoring-Integration)** -- SCOM, Zabbix, PRTG integration, HealthDashboard, fleet scanning
 - **[System Debloat](System-Debloat)** -- Remove bloatware, disable telemetry, optimize services (Light/Standard/Aggressive profiles)
+- **[Windows Admin Center](Windows-Admin-Center)** -- Install + configure the WAC gateway (Authenticode-verified MSI, port, TLS certificate, firewall)
 
 ### Security Operations
 The connected security-operations arc — authentication, gateway, posture, and log shipping:
