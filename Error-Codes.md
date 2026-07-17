@@ -34,15 +34,15 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 
 ### RS-1002
 
-**defaults.json parse error**
+**config file parse error** (`rackstack.config.json`, or the legacy `defaults.json`)
 
-**Cause:** The `defaults.json` file contains invalid JSON syntax. Common issues include trailing commas, unescaped backslashes in file paths, missing closing braces, or BOM/encoding problems.
+**Cause:** The `rackstack.config.json` file contains invalid JSON syntax. Common issues include trailing commas, unescaped backslashes in file paths, missing closing braces, or BOM/encoding problems.
 
 **Resolution:**
-- Validate the file with `Get-Content defaults.json | ConvertFrom-Json` to see the exact parse error.
+- Validate the file with `Get-Content rackstack.config.json | ConvertFrom-Json` to see the exact parse error.
 - Check for trailing commas after the last property in any object or array.
 - Ensure file paths use escaped backslashes (`\\`) or forward slashes (`/`).
-- Re-copy from `defaults.example.json` and reapply your customizations if the file is corrupted.
+- Re-copy from `rackstack.config.example.json` and reapply your customizations if the file is corrupted.
 
 ### RS-1003
 
@@ -521,7 +521,7 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 **Resolution:**
 - Verify source accessibility: `Test-Path <source>` or `Test-NetConnection <server> -Port 443`.
 - Check available disk space: `Get-PSDrive <drive-letter>`.
-- If downloading, check the file server configuration in `defaults.json`.
+- If downloading, check the file server configuration in `rackstack.config.json`.
 - Retry the download; transient network issues may resolve on their own.
 
 ### RS-5002
@@ -742,7 +742,7 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Check available storage: `Get-Disk | Select-Object Number, FriendlyName, BusType, Size`.
 - For S2D: verify Failover Clustering and Storage Spaces Direct are enabled.
 - For FC: check HBA drivers and `Get-InitiatorPort`.
-- Override automatic detection in `defaults.json`: set `StorageBackendType` to `iSCSI`, `FC`, `S2D`, `SMB3`, `NVMeoF`, or `Local`.
+- Override automatic detection in `rackstack.config.json`: set `StorageBackendType` to `iSCSI`, `FC`, `S2D`, `SMB3`, `NVMeoF`, or `Local`.
 
 ### RS-6010
 
@@ -868,7 +868,7 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 **Cause:** The agent installer package could not be found at the configured path or URL. The file may have been moved, the file server path may be incorrect, or the installer filename does not match what RackStack expects.
 
 **Resolution:**
-- Verify the installer path in your `defaults.json` configuration.
+- Verify the installer path in your `rackstack.config.json` configuration.
 - Check that the file exists at the specified location.
 - If using a file server, confirm the server is accessible and the share permissions allow read access.
 - Re-download the installer and place it in the expected location.
@@ -882,7 +882,7 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 **Resolution:**
 - Test connectivity: `Test-NetConnection -ComputerName <server> -Port <port>`.
 - For UNC paths: `Test-Path \\<server>\<share>`.
-- Verify the file server URL or path in `defaults.json`.
+- Verify the file server URL or path in `rackstack.config.json`.
 - Check DNS resolution: `Resolve-DnsName <server-hostname>`.
 
 ### RS-8003
@@ -907,4 +907,4 @@ Errors follow the pattern **RS-XXXX** where the first digit indicates the catego
 - Test the download URL directly in a browser or with `Invoke-WebRequest -Uri <url> -OutFile test.tmp`.
 - Check network stability: `Test-NetConnection -ComputerName <server>`.
 - Verify the file still exists at the source location.
-- If the server requires authentication, ensure credentials are configured correctly in `defaults.json`.
+- If the server requires authentication, ensure credentials are configured correctly in `rackstack.config.json`.

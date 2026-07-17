@@ -459,7 +459,7 @@ Reports current uptime with status classification (OK, Warning at 30+ days, Crit
 
 ### ServiceAudit
 
-Added in v1.37.0. Audits key Windows services against a configurable monitored service list. The service list comes from `defaults.json` `MonitoredServices` array, or uses a built-in fallback (Hyper-V, Cluster, iSCSI, WinRM, DNS, Windows Update, SMB, Event Log, Netlogon, AD DS, etc.).
+Added in v1.37.0. Audits key Windows services against a configurable monitored service list. The service list comes from `rackstack.config.json` `MonitoredServices` array, or uses a built-in fallback (Hyper-V, Cluster, iSCSI, WinRM, DNS, Windows Update, SMB, Event Log, Netlogon, AD DS, etc.).
 
 ```powershell
 .\RackStack.exe -Action ServiceAudit -OutputFormat JSON -Silent
@@ -469,7 +469,7 @@ Reports each service's status (Running/Stopped), startup type (Auto/Manual/Disab
 
 **Exit code behavior:** Returns exit code **1** if any automatic service is stopped. This makes `ServiceAudit` suitable for monitoring pipelines and alerting — a non-zero exit code signals an actionable issue.
 
-**Note:** `-Tier` is ignored. `-Config` is ignored (service list comes from defaults.json).
+**Note:** `-Tier` is ignored. `-Config` is ignored (service list comes from rackstack.config.json).
 
 ### EventAudit
 
@@ -2055,7 +2055,7 @@ See the [Error Codes](Error-Codes) reference for the full list and resolution st
 
 ## Transcript Logs
 
-CLI mode writes a full transcript log to `C:\Temp\` (configurable via `defaults.json` TempPath setting). Log files are named:
+CLI mode writes a full transcript log to `C:\Temp\` (configurable via `rackstack.config.json` TempPath setting). Log files are named:
 
 ```
 RackStackConfig_<HOSTNAME>_<TIMESTAMP>.log

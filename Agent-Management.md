@@ -10,7 +10,7 @@ Originally designed for a single agent (Kaseya), the agent management system now
 
 ### Primary Agent
 
-Configure in `defaults.json` under `AgentInstaller`:
+Configure in `rackstack.config.json` under `AgentInstaller`:
 
 ```json
 {

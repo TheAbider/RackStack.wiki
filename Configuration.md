@@ -1,10 +1,14 @@
 # Configuration Guide
 
-RackStack is configured via `defaults.json`, placed alongside the executable or script. On first launch without a config file, the setup wizard walks you through creating one.
+RackStack is configured via `rackstack.config.json`, placed alongside the executable or script. A legacy `defaults.json` from earlier versions is still read automatically when no `rackstack.config.json` exists; whichever file is loaded is the one the tool writes back to when you save from the in-tool editor. On first launch with neither file present, the setup wizard walks you through creating `rackstack.config.json`.
 
-Copy `defaults.example.json` to `defaults.json` and customize for your environment.
+Copy `rackstack.config.example.json` to `rackstack.config.json` and customize for your environment.
 
-> `defaults.json` is gitignored -- your secrets never leave your machine.
+> `rackstack.config.json` (and the legacy `defaults.json`) are gitignored -- your secrets never leave your machine.
+
+## Company Config Files
+
+In addition to the base config, RackStack loads per-company overrides. Name them `<company>.rackstack.config.json` (e.g. `contoso.rackstack.config.json`); the legacy `<company>.defaults.json` name is still read as a fallback, per company, with the new name winning when both exist. Multiple company files can coexist; the `_companyDefaults` key in the base config selects which one loads.
 
 ---
 
@@ -118,31 +122,31 @@ RackStack supports a **three-tier configuration system** that lets organizations
 ### How It Works
 
 ```
-Built-in defaults → company.defaults.json → defaults.json (personal)
+Built-in defaults → company.rackstack.config.json → rackstack.config.json (personal)
 ```
 
 1. **Built-in defaults** -- Hardcoded generic values (empty domain, standard names, etc.)
-2. **Company defaults** -- A `<name>.defaults.json` file with org-wide settings (domain, DNS servers, storage config, etc.)
-3. **Personal defaults** -- The user's `defaults.json` with individual overrides
+2. **Company defaults** -- A `<name>.rackstack.config.json` file with org-wide settings (domain, DNS servers, storage config, etc.)
+3. **Personal defaults** -- The user's `rackstack.config.json` with individual overrides
 
 Each tier overrides the previous one. Personal settings always win.
 
 ### File Naming
 
-Company defaults files use the pattern `<name>.defaults.json` and are placed in the same directory as the script:
+Company defaults files use the pattern `<name>.rackstack.config.json` and are placed in the same directory as the script:
 
 ```
 RackStack.exe
-acme.defaults.json      ← company config
-defaults.json           ← personal overrides
+acme.rackstack.config.json      ← company config
+rackstack.config.json           ← personal overrides
 ```
 
-Multiple company files are supported (e.g., `acme.defaults.json`, `partner.defaults.json`). The user picks which one to load at startup.
+Multiple company files are supported (e.g., `acme.rackstack.config.json`, `partner.rackstack.config.json`). The user picks which one to load at startup.
 
 ### Creating a Company Defaults File
 
-1. Start with a copy of `defaults.example.json` or your existing `defaults.json`.
-2. Rename it to `<company>.defaults.json` (e.g., `acme.defaults.json`).
+1. Start with a copy of `rackstack.config.example.json` or your existing `rackstack.config.json`.
+2. Rename it to `<company>.rackstack.config.json` (e.g., `acme.rackstack.config.json`).
 3. Keep only the settings that should be shared across all users (domain, DNS, agent installer, etc.).
 4. Remove personal overrides that vary per user.
 5. Distribute the file alongside the script or executable.
@@ -164,16 +168,16 @@ Multiple company files are supported (e.g., `acme.defaults.json`, `partner.defau
 ### Startup Behavior
 
 - **No company files:** Standard behavior (built-in + personal defaults).
-- **One company file:** Auto-prompts: "Load company defaults from 'acme.defaults.json'?" (default: Yes).
+- **One company file:** Auto-prompts: "Load company defaults from 'acme.rackstack.config.json'?" (default: Yes).
 - **Multiple company files:** Shows a numbered picker to choose which company config to load.
 - **Already loaded:** Skips the prompt on subsequent calls to Import-Defaults.
 
 ### First-Run Wizard
 
-When no `defaults.json` exists and company files are detected, the wizard:
+When no `rackstack.config.json` exists and company files are detected, the wizard:
 1. Lists detected company files.
 2. Offers to adopt one as the base configuration.
-3. Asks "Customize personal overrides now?" -- if no, saves a minimal `defaults.json` and exits.
+3. Asks "Customize personal overrides now?" -- if no, saves a minimal `rackstack.config.json` and exits.
 4. If yes, proceeds through the normal wizard with company values pre-loaded as defaults.
 
 ### Edit Defaults Menu
@@ -188,7 +192,7 @@ Select `[9]` to switch between company configs, clear the active company config,
 
 ### Export Behavior
 
-`Export-Defaults` (Save to defaults.json) **never writes to the company file**. It always writes to `defaults.json` only. The active company config name is tracked via a `_companyDefaults` metadata field in the exported JSON.
+`Export-Defaults` (Save to rackstack.config.json) **never writes to the company file**. It always writes to `rackstack.config.json` only. The active company config name is tracked via a `_companyDefaults` metadata field in the exported JSON.
 
 ---
 
@@ -441,11 +445,11 @@ Default specs for non-template (custom) VMs created via the "Custom VM" option i
 Paths excluded from Windows Defender scanning on Hyper-V hosts to improve VM performance.
 
 - `DefenderExclusionPaths` -- Static system-level paths that are always excluded.
-- `DefenderCommonVMPaths` -- VM storage paths. If not set in `defaults.json`, these are **auto-generated dynamically** from the selected host storage drive (see [Dynamic Defender Paths](#dynamic-defender-paths)).
+- `DefenderCommonVMPaths` -- VM storage paths. If not set in `rackstack.config.json`, these are **auto-generated dynamically** from the selected host storage drive (see [Dynamic Defender Paths](#dynamic-defender-paths)).
 
 ### Dynamic Defender Paths
 
-When `DefenderCommonVMPaths` is **not** specified in `defaults.json`, RackStack auto-generates VM exclusion paths based on the selected host storage drive. For example, if drive D: is selected:
+When `DefenderCommonVMPaths` is **not** specified in `rackstack.config.json`, RackStack auto-generates VM exclusion paths based on the selected host storage drive. For example, if drive D: is selected:
 
 ```
 D:\Virtual Machines
@@ -456,7 +460,7 @@ D:\Virtual Machines\_BaseImages
 
 If Cluster Shared Volumes exist, each CSV volume is also added. This ensures Defender exclusions always match the actual storage location without manual configuration.
 
-If `DefenderCommonVMPaths` **is** specified in `defaults.json`, those paths are used as-is and dynamic generation is skipped.
+If `DefenderCommonVMPaths` **is** specified in `rackstack.config.json`, those paths are used as-is and dynamic generation is skipped.
 
 ### FileServer (File Server)
 
@@ -614,7 +618,7 @@ For full details, default values, and examples, see the [Batch Mode Guide](Batch
 
 ## CLI Defaults
 
-The `CLIDefaults` section in `defaults.json` sets organization-wide defaults for CLI actions:
+The `CLIDefaults` section in `rackstack.config.json` sets organization-wide defaults for CLI actions:
 
 ```json
 "CLIDefaults": {

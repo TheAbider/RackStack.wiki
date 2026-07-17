@@ -14,14 +14,14 @@ Built for MSPs, sysadmins, and infrastructure teams who build servers repeatedly
 2. Drop it on your server and run as Administrator
 3. On first launch, the setup wizard walks you through configuring your environment
 
-For pre-configuration, download `defaults.example.json`, rename to `defaults.json`, fill in your values, and place alongside the exe.
+For pre-configuration, download `rackstack.config.example.json`, rename to `rackstack.config.json`, fill in your values, and place alongside the exe. A legacy `defaults.json` from an earlier version is still read automatically when no `rackstack.config.json` exists.
 
 ---
 
 ## Wiki Contents
 
 ### Configuration
-- **[Configuration Guide](Configuration)** -- `defaults.json` reference, all configurable options
+- **[Configuration Guide](Configuration)** -- `rackstack.config.json` reference, all configurable options
 - **[Batch Mode](Batch-Mode)** -- Automated server configuration from a JSON config file
 
 ### Guides
