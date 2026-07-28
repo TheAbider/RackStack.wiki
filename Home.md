@@ -57,6 +57,7 @@ The connected security-operations arc — authentication, gateway, posture, and 
 ### Troubleshooting
 - **[Troubleshooting Guide](Troubleshooting)** -- VM deployment, iSCSI/SAN, MPIO, storage backends, cluster, role templates, AD DS, Hyper-V Replica, network diagnostics
 - **[Error Codes](Error-Codes)** -- Structured RS-XXXX error codes with cause and resolution
+- **[Antivirus Detections](Antivirus-Detections)** -- Why ML engines flag the EXE, how to verify a release is genuine, and how to run the tool without the packed binary
 
 ---
 

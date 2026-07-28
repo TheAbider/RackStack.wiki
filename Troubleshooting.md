@@ -17,6 +17,7 @@ Common issues encountered during server configuration with RackStack, organized 
 - [NIC Auto-Select for SET and iSCSI](#nic-auto-select-for-set-and-iscsi)
 - [Common Errors](#common-errors)
 - [Network Diagnostics Walkthrough](#network-diagnostics-walkthrough)
+- [Antivirus Blocked or Quarantined RackStack](#antivirus-blocked-or-quarantined-rackstack)
 
 > **Looking for a specific error code?** If you see an error like `[RS-2001]`, visit the [Error Codes](Error-Codes) page for cause and resolution details.
 
@@ -667,3 +668,39 @@ RackStack uses `-OperationTimeoutSec 8` on all CIM queries inside `Invoke-WithTi
 4. **Manual test**: `Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 15` — if this hangs, WMI itself is the problem
 
 RackStack will continue functioning with degraded data when CIM times out — it won't crash or freeze.
+
+---
+
+## Antivirus Blocked or Quarantined RackStack
+
+### Symptoms
+
+- The EXE disappears mid-run, or Defender reports `Behavior:Win32/DefenseEvasion.A!ml`
+- A static scan flags `Trojan:Win32/Sabsik.EN.A!ml` or a generic `MSIL` / `Ransom` label
+- VirusTotal shows detections from several machine-learning engines
+
+### Cause
+
+`RackStack.exe` is unsigned, packed by ps2exe into a .NET assembly, and manages Windows Defender
+exclusions as a documented feature. That combination scores as evasion behaviour to ML
+classifiers. These are false positives.
+
+### Resolution
+
+Verify the binary first — the SHA-256 hash, cosign signature, and SLSA build provenance settle
+the question regardless of what any engine says:
+
+```powershell
+(Get-FileHash RackStack.exe -Algorithm SHA256).Hash.ToLower()   # compare to release-hashes.txt
+gh attestation verify RackStack.exe --owner TheAbider
+```
+
+If the tool was quarantined **mid-run**, check `%ProgramData%\RackStack\state\` for
+partially-applied configuration before continuing.
+
+To avoid the problem entirely, run the monolithic `.ps1` from the same release instead of the
+EXE — identical code, unpacked, and not scored by the PE classifiers that produce these
+detections.
+
+**Full detail, including how to tell a false positive from a genuinely tampered file and how to
+restore from quarantine:** [Antivirus Detections](Antivirus-Detections).
